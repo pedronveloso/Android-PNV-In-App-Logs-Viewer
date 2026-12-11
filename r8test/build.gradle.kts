@@ -2,7 +2,7 @@ plugins { alias(libs.plugins.android.test) }
 
 android {
   namespace = "com.pedronveloso.logviewer.r8test"
-  compileSdk = 37
+  compileSdk { version = release(37) { minorApiLevel = 1 } }
   defaultConfig {
     minSdk = 26
     targetSdk = 37

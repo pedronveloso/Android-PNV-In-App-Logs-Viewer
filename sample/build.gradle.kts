@@ -5,7 +5,7 @@ plugins {
 
 android {
   namespace = "com.pedronveloso.logviewer.sample"
-  compileSdk = 37
+  compileSdk { version = release(37) { minorApiLevel = 1 } }
   defaultConfig {
     applicationId = "com.pedronveloso.logviewer.sample"
     minSdk = 26
@@ -32,7 +32,11 @@ android {
   sourceSets.getByName("r8").manifest.srcFile("src/debug/AndroidManifest.xml")
   // AGP exposes only a debug unit-test task here; keep its viewer-dependent test in testDebug.
   sourceSets.getByName("test").java.directories.add("src/testDebug/java")
-  lint { warningsAsErrors = true }
+  lint {
+    warningsAsErrors = true
+    // New upstream releases must not fail unrelated builds; Dependabot proposes the updates.
+    disable += listOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable")
+  }
 }
 
 dependencies {

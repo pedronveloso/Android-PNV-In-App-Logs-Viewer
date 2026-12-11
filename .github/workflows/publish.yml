@@ -38,7 +38,7 @@ jobs:
           echo "RELEASE_VERSION=${RELEASE_TAG#v}" >> "$GITHUB_ENV"
 
       - name: Set up JDK 17
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
@@ -101,4 +101,4 @@ jobs:
           : "${ORG_GRADLE_PROJECT_mavenCentralUsername:?Missing MAVEN_CENTRAL_USERNAME secret}"
           : "${ORG_GRADLE_PROJECT_mavenCentralPassword:?Missing MAVEN_CENTRAL_PASSWORD secret}"
           : "${ORG_GRADLE_PROJECT_signingInMemoryKey:?Missing SIGNING_IN_MEMORY_KEY secret}"
-          ./gradlew -PmavenCentralDeploymentValidation=PUBLISHED :logviewer:publishAndReleaseToMavenCentral
+          ./gradlew -PmavenCentralDeploymentValidation=PUBLISHED -PSONATYPE_CLOSE_TIMEOUT_SECONDS=3600 :logviewer:publishAndReleaseToMavenCentral

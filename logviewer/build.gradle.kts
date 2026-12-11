@@ -10,13 +10,13 @@ plugins {
 
 group = "io.github.pedronveloso"
 
-version = "0.13.0"
+version = "0.14.0"
 
 kotlin { explicitApi() }
 
 android {
   namespace = "com.pedronveloso.logviewer"
-  compileSdk = 37
+  compileSdk { version = release(37) { minorApiLevel = 1 } }
   defaultConfig {
     minSdk = 26
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -26,7 +26,11 @@ android {
     targetCompatibility = JavaVersion.VERSION_17
   }
   buildFeatures { compose = true }
-  lint { warningsAsErrors = true }
+  lint {
+    warningsAsErrors = true
+    // New upstream releases must not fail unrelated builds; Dependabot proposes the updates.
+    disable += listOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable")
+  }
   testOptions {
     unitTests.isIncludeAndroidResources = true
     unitTests.all {
