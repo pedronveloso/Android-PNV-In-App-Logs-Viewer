@@ -42,10 +42,15 @@ Keep the Portal token and private signing key in GitHub Actions secrets, never i
 1. On GitHub, open **Actions → Publish to Maven Central** for the pushed tag. Its formatting,
    library and sample unit tests, lint, sample builds, and release APK check must pass before the
    publish step starts. The publish step waits until Central reports the deployment as published;
-   no manual GitHub start or Central Portal approval is needed.
+   it allows up to 60 minutes for Central to finish. No manual GitHub start or Central Portal
+   approval is needed.
 2. Inspect the workflow result and, if needed, the validation details in
-   [Central Portal deployments](https://central.sonatype.com/publishing/deployments). If a credential
-   or transient failure needs no source change, correct it and rerun the same tag. If the release
+   [Central Portal deployments](https://central.sonatype.com/publishing/deployments). A timeout while
+   the deployment is `PUBLISHING` does not cancel publication. Before rerunning, check the Portal
+   deployment and whether the version's artifacts are already available from Maven Central. If
+   they are published, do not upload the version again, even if GitHub shows a failed run.
+   If a credential or transient failure needs no source change and the version is not already
+   publishing or published, correct it and rerun the same tag. If the release
    commit must change, choose a new version and tag. A version already published by Central cannot
    be replaced.
 3. Once the deployment is published and available, confirm a fresh Android project resolves

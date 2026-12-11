@@ -101,4 +101,4 @@ jobs:
           : "${ORG_GRADLE_PROJECT_mavenCentralUsername:?Missing MAVEN_CENTRAL_USERNAME secret}"
           : "${ORG_GRADLE_PROJECT_mavenCentralPassword:?Missing MAVEN_CENTRAL_PASSWORD secret}"
           : "${ORG_GRADLE_PROJECT_signingInMemoryKey:?Missing SIGNING_IN_MEMORY_KEY secret}"
-          ./gradlew -PmavenCentralDeploymentValidation=PUBLISHED :logviewer:publishAndReleaseToMavenCentral
+          ./gradlew -PmavenCentralDeploymentValidation=PUBLISHED -PSONATYPE_CLOSE_TIMEOUT_SECONDS=3600 :logviewer:publishAndReleaseToMavenCentral
