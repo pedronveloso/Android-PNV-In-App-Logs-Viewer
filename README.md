@@ -4,8 +4,8 @@ A Compose log viewer for Android apps that use Timber. It can capture logs itsel
 from an app-provided `LogSource`. The library has no automatic initializer: adding the dependency
 alone does not plant a tree or collect logs.
 
-The repository has a `:logviewer` Android library and a `:sample` app. It uses AGP 9.5.1, Kotlin
-2.4.21, Compose BOM 2026.09.00, Java 17 bytecode, and minSdk 26.
+The repository has a `:logviewer` Android library and a `:sample` app. It uses AGP 9.5.3, Kotlin
+2.5.0, Compose BOM 2026.12.00, Java 17 bytecode, and minSdk 26.
 
 ## Include in a host app
 
@@ -14,7 +14,7 @@ only to the debug variant:
 
 ```kotlin
 dependencies {
-    debugImplementation("io.github.pedronveloso:logviewer:0.13.0")
+    debugImplementation("io.github.pedronveloso:logviewer:0.14.0")
 }
 ```
 
@@ -260,6 +260,11 @@ It sends directly to LocalSend with a temporary read grant. Install LocalSend, o
 Logs screen, and tap its icon to choose a nearby device. If LocalSend is removed, the button goes
 away on resume; a removal between resume and a tap is reported in the viewer. Detection uses a
 package-scoped visibility query in debug/R8 only; release has no viewer or LocalSend integration.
+
+## Upgrading to 0.14.0
+
+0.14.0 builds with Kotlin 2.5.0 and Compose BOM 2026.12.00. Apps that include the viewer must
+compile against Android API 37.1 or later. The viewer's own API is unchanged.
 
 ## API changes in 0.13.0
 
