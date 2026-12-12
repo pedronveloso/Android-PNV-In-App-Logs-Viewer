@@ -199,7 +199,7 @@ class LogViewerAdaptiveTest {
     selectEntry()
     compose.onNodeWithTag("session_selector").performClick()
     compose.onNodeWithTag("session_previous").performClick()
-    awaitText("1 of 1 entries")
+    awaitText("1 of 1 entry")
     compose.onNodeWithText("Select a log entry").assertExists()
     compose.onNodeWithTag("log_entry_1").performClick()
     compose.onNodeWithText("Previous trace").assertExists()

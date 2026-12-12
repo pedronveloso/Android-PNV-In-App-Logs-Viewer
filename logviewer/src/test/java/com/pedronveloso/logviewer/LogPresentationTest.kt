@@ -1,12 +1,22 @@
 package com.pedronveloso.logviewer
 
+import android.content.Context
 import android.util.Log
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class LogPresentationTest {
+  private val resources
+    get() = ApplicationProvider.getApplicationContext<Context>().resources
+
   private val entry = LogEntry(1, "session", 0, Log.WARN, "Network", "Connection failed")
 
   @Test
@@ -19,16 +29,16 @@ class LogPresentationTest {
 
   @Test
   fun `elapsed time uses whole units and omits unavailable or backward intervals`() {
-    assertThat(formatElapsedTime(null, 300)).isNull()
-    assertThat(formatElapsedTime(600, 300)).isNull()
-    assertThat(formatElapsedTime(300, 300)).isEqualTo("+0 ms")
-    assertThat(formatElapsedTime(300, 600)).isEqualTo("+300 ms")
-    assertThat(formatElapsedTime(0, 999)).isEqualTo("+999 ms")
-    assertThat(formatElapsedTime(0, 1_000)).isEqualTo("+1s")
-    assertThat(formatElapsedTime(0, 10_100)).isEqualTo("+10s")
-    assertThat(formatElapsedTime(0, 60_000)).isEqualTo("+1m")
-    assertThat(formatElapsedTime(0, 3_600_000)).isEqualTo("+1h")
-    assertThat(formatElapsedTime(0, 86_400_000)).isEqualTo("+1d")
+    assertThat(formatElapsedTime(resources, null, 300)).isNull()
+    assertThat(formatElapsedTime(resources, 600, 300)).isNull()
+    assertThat(formatElapsedTime(resources, 300, 300)).isEqualTo("+0 ms")
+    assertThat(formatElapsedTime(resources, 300, 600)).isEqualTo("+300 ms")
+    assertThat(formatElapsedTime(resources, 0, 999)).isEqualTo("+999 ms")
+    assertThat(formatElapsedTime(resources, 0, 1_000)).isEqualTo("+1s")
+    assertThat(formatElapsedTime(resources, 0, 10_100)).isEqualTo("+10s")
+    assertThat(formatElapsedTime(resources, 0, 60_000)).isEqualTo("+1m")
+    assertThat(formatElapsedTime(resources, 0, 3_600_000)).isEqualTo("+1h")
+    assertThat(formatElapsedTime(resources, 0, 86_400_000)).isEqualTo("+1d")
   }
 
   @Test
@@ -105,6 +115,7 @@ class LogPresentationTest {
   fun `memory only and no live updates produce actionable guidance`() {
     val messages =
       statusMessages(
+        resources,
         LogCapabilities(true, false, false, false),
         LogHealth(),
       )
@@ -120,15 +131,18 @@ class LogPresentationTest {
   fun `intentional opt out hides only the redaction warning`() {
     val capabilities = LogCapabilities(true, false, false, false)
     assertThat(capabilities.redactionOption).isEqualTo(RedactionOption.NOT_SPECIFIED)
-    val original = statusMessages(capabilities, LogHealth())
+    val original = statusMessages(resources, capabilities, LogHealth())
     val optedOut =
       statusMessages(
+        resources,
         capabilities.copy(redactionOption = RedactionOption.NO_REDACTION),
         LogHealth(),
       )
     assertThat(optedOut)
       .containsExactlyElementsIn(original.filterNot { it.title == "Redaction is not configured" })
-    assertThat(statusMessages(capabilities.copy(redactionConfigured = true), LogHealth()))
+    assertThat(
+        statusMessages(resources, capabilities.copy(redactionConfigured = true), LogHealth()),
+      )
       .containsExactlyElementsIn(optedOut)
   }
 
@@ -136,13 +150,13 @@ class LogPresentationTest {
   fun `external persistence is identified as declared and write failures are visible`() {
     val capabilities = LogCapabilities(true, true, true, true)
     assertThat(
-        statusMessages(capabilities, LogHealth())
+        statusMessages(resources, capabilities, LogHealth())
           .single { it.title == "Crash persistence configured" }
           .detail,
       )
       .contains("declared by the host app")
     assertThat(
-        statusMessages(capabilities, LogHealth(writeError = "Storage full"))
+        statusMessages(resources, capabilities, LogHealth(writeError = "Storage full"))
           .map(StatusMessage::title),
       )
       .contains("Persistent writes failed")
@@ -152,6 +166,7 @@ class LogPresentationTest {
   fun `startup loss stays visible alongside working persistence`() {
     val messages =
       statusMessages(
+        resources,
         LogCapabilities(true, true, true, true, isLibraryCapture = true),
         LogHealth(installed = true, lastDiskWriteMillis = 123, startupEntriesDropped = true),
       )
