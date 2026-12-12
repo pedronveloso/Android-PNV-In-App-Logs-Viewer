@@ -2,8 +2,10 @@ package com.pedronveloso.logviewer
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.res.Resources
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.annotation.StringRes
 import androidx.core.content.edit
 import java.io.InputStream
 import kotlinx.coroutines.CoroutineDispatcher
@@ -19,31 +21,40 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Why Android ended one of the app's processes, with the copy the Status tab shows for it. */
-public enum class ExitReason(internal val label: String, internal val explanation: String) {
-  MemoryLimit(
-    "Memory limit",
-    "Android's memory limiter stopped the app for using more RAM than its per-app limit allows.",
+public enum class ExitReason(
+  @StringRes internal val labelRes: Int,
+  @StringRes internal val explanationRes: Int,
+) {
+  MemoryLimit(R.string.pnv_exit_memory_limit, R.string.pnv_exit_memory_limit_detail),
+  LowMemory(R.string.pnv_exit_low_memory, R.string.pnv_exit_low_memory_detail),
+  Crash(R.string.pnv_exit_crash, R.string.pnv_exit_crash_detail),
+  NativeCrash(R.string.pnv_exit_native_crash, R.string.pnv_exit_native_crash_detail),
+  Anr(R.string.pnv_exit_anr, R.string.pnv_exit_anr_detail),
+  ExitSelf(R.string.pnv_exit_self, R.string.pnv_exit_self_detail),
+  Signaled(R.string.pnv_exit_signaled, R.string.pnv_exit_signaled_detail),
+  StartFailed(R.string.pnv_exit_start_failed, R.string.pnv_exit_start_failed_detail),
+  PermissionChanged(
+    R.string.pnv_exit_permission_changed,
+    R.string.pnv_exit_permission_changed_detail,
   ),
-  LowMemory("Low memory", "The device ran short of RAM and the system reclaimed the app."),
-  Crash("Crash", "An uncaught Java or Kotlin exception ended the app."),
-  NativeCrash("Native crash", "Native code crashed the process."),
-  Anr("ANR", "The app stopped responding and the system closed it."),
-  ExitSelf("Exited itself", "The app ended its own process."),
-  Signaled("Signaled", "The process got a signal from the system that ended it."),
-  StartFailed("Start failed", "The process failed while starting up."),
-  PermissionChanged("Permission changed", "A permission was revoked, which restarts the app."),
   ExcessiveResourceUse(
-    "Excessive resource use",
-    "The system stopped the app for using too much CPU or other resources.",
+    R.string.pnv_exit_excessive_resources,
+    R.string.pnv_exit_excessive_resources_detail,
   ),
-  UserStopped("User stopped", "Someone stopped the app, from Recents, Force stop or adb."),
-  UserProfileStopped("User profile stopped", "The user profile the app ran in was stopped."),
-  DependencyDied("Dependency died", "A process the app depended on died, so it went too."),
-  Frozen("Frozen", "The app was stopped while frozen in the background."),
-  PackageStateChanged("Package state changed", "The app or one of its components was disabled."),
-  AppUpdated("App updated", "The app was updated or reinstalled."),
-  Other("Other", "The system gave a reason outside the standard ones."),
-  Unknown("Unknown", "Android didn't record why the app stopped.");
+  UserStopped(R.string.pnv_exit_user_stopped, R.string.pnv_exit_user_stopped_detail),
+  UserProfileStopped(
+    R.string.pnv_exit_user_profile_stopped,
+    R.string.pnv_exit_user_profile_stopped_detail,
+  ),
+  DependencyDied(R.string.pnv_exit_dependency_died, R.string.pnv_exit_dependency_died_detail),
+  Frozen(R.string.pnv_exit_frozen, R.string.pnv_exit_frozen_detail),
+  PackageStateChanged(
+    R.string.pnv_exit_package_state_changed,
+    R.string.pnv_exit_package_state_changed_detail,
+  ),
+  AppUpdated(R.string.pnv_exit_app_updated, R.string.pnv_exit_app_updated_detail),
+  Other(R.string.pnv_exit_other, R.string.pnv_exit_other_detail),
+  Unknown(R.string.pnv_exit_unknown, R.string.pnv_exit_unknown_detail);
 
   internal companion object {
     /** What [ProcessExitHistory] flags unless the app chooses otherwise. */
@@ -65,7 +76,10 @@ public data class ProcessExit(
   public val pssKb: Long,
   public val rssKb: Long,
   public val processName: String,
-  /** The `exit()` code, or the signal number when the process was signaled; see [statusText]. */
+  /**
+   * The `exit()` code, or the signal number when the process was signaled; see
+   * [ProcessExit.statusText].
+   */
   public val status: Int = 0,
   /** Whether Android kept a trace for this exit; read it with [ProcessExitHistory.openTrace]. */
   public val hasTrace: Boolean = false,
@@ -80,38 +94,41 @@ public data class ProcessExit(
   public val stateSummary: String? = null,
 ) {
   /** Where the app was when it stopped, which decides how much memory it may use. */
-  internal val whereText: String
-    get() =
+  internal fun whereText(resources: Resources): String =
+    resources.getString(
       when {
-        importance <= IMPORTANCE_FOREGROUND -> "It was on screen."
-        importance <= IMPORTANCE_FOREGROUND_SERVICE -> "It was running a foreground service."
-        importance <= IMPORTANCE_VISIBLE -> "It was visible."
-        importance <= IMPORTANCE_PERCEPTIBLE ->
-          "It was in the background but noticeable, like playing audio."
-        else -> "It was in the background."
-      }
+        importance <= IMPORTANCE_FOREGROUND -> R.string.pnv_where_foreground
+        importance <= IMPORTANCE_FOREGROUND_SERVICE -> R.string.pnv_where_foreground_service
+        importance <= IMPORTANCE_VISIBLE -> R.string.pnv_where_visible
+        importance <= IMPORTANCE_PERCEPTIBLE -> R.string.pnv_where_perceptible
+        else -> R.string.pnv_where_background
+      },
+    )
 
   /** What [status] means for this reason, or null when it carries nothing. */
-  internal val statusText: String?
-    get() =
-      when (reason) {
-        ExitReason.Signaled,
-        ExitReason.NativeCrash,
-        ExitReason.MemoryLimit,
-        ExitReason.LowMemory ->
-          status
-            .takeIf { it > 0 }
-            ?.let { "Signal $it" + signalName(it)?.let { name -> " ($name)" }.orEmpty() }
-        ExitReason.ExitSelf -> "Exit code $status"
-        else -> status.takeIf { it != 0 }?.let { "Status $it" }
-      }
+  internal fun statusText(resources: Resources): String? =
+    when (reason) {
+      ExitReason.Signaled,
+      ExitReason.NativeCrash,
+      ExitReason.MemoryLimit,
+      ExitReason.LowMemory ->
+        status
+          .takeIf { it > 0 }
+          ?.let { signal ->
+            signalName(signal)?.let {
+              resources.getString(R.string.pnv_status_signal_named, signal, it)
+            } ?: resources.getString(R.string.pnv_status_signal, signal)
+          }
+      ExitReason.ExitSelf -> resources.getString(R.string.pnv_status_exit_code, status)
+      else -> status.takeIf { it != 0 }?.let { resources.getString(R.string.pnv_status_code, it) }
+    }
 }
 
-public enum class TraceKind(internal val label: String) {
+public enum class TraceKind(@StringRes internal val labelRes: Int) {
   /** The thread dump Android took for an ANR; plain text. */
-  AnrDump("ANR thread dump"),
+  AnrDump(R.string.pnv_trace_anr_dump),
   /** A native crash tombstone, a protobuf following AOSP's `tombstone.proto` (API 31+). */
-  Tombstone("Native crash tombstone (protobuf)"),
+  Tombstone(R.string.pnv_trace_tombstone),
 }
 
 /** `ApplicationExitInfo.AnrInfo`, Android 17 (API 37) and later. */
@@ -123,21 +140,22 @@ public data class AnrDetails(
   public val userPerceptible: Boolean,
   public val anrId: Int,
 ) {
-  internal val typeLabel: String
-    get() =
+  internal fun typeLabel(resources: Resources): String =
+    resources.getString(
       when (type) {
-        1 -> "No focused window"
-        2 -> "Input dispatch"
-        3 -> "Broadcast"
-        4 -> "Start foreground service"
-        5 -> "Execute service"
-        6 -> "Content provider"
-        7 -> "App triggered"
-        8 -> "Short foreground service timeout"
-        9 -> "Job service start"
-        10 -> "Application start"
-        else -> "Other"
-      }
+        1 -> R.string.pnv_anr_no_focused_window
+        2 -> R.string.pnv_anr_input_dispatch
+        3 -> R.string.pnv_anr_broadcast
+        4 -> R.string.pnv_anr_start_foreground_service
+        5 -> R.string.pnv_anr_execute_service
+        6 -> R.string.pnv_anr_content_provider
+        7 -> R.string.pnv_anr_app_triggered
+        8 -> R.string.pnv_anr_short_foreground_service
+        9 -> R.string.pnv_anr_job_service_start
+        10 -> R.string.pnv_anr_application_start
+        else -> R.string.pnv_anr_other
+      },
+    )
 }
 
 private fun signalName(signal: Int): String? =

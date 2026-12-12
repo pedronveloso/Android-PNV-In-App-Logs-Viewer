@@ -10,7 +10,7 @@ plugins {
 
 group = "io.github.pedronveloso"
 
-version = "0.14.0"
+version = "0.15.0"
 
 kotlin { explicitApi() }
 
@@ -101,6 +101,7 @@ dependencies {
   testImplementation(libs.composeUiTestManifest)
   androidTestImplementation(platform(libs.composeBom))
   androidTestImplementation(libs.composeUiTest)
+  androidTestImplementation(libs.truth)
   androidTestImplementation(libs.androidxJunit)
   androidTestImplementation(libs.androidxRunner)
   androidTestImplementation(libs.espressoCore)

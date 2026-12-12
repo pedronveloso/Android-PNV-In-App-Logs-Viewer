@@ -14,7 +14,7 @@ only to the debug variant:
 
 ```kotlin
 dependencies {
-    debugImplementation("io.github.pedronveloso:logviewer:0.14.0")
+    debugImplementation("io.github.pedronveloso:logviewer:0.15.0")
 }
 ```
 
@@ -81,8 +81,11 @@ construction starts one background journal initialization, even before `install(
 call performs disk I/O on its calling thread. Early logs are buffered and flushed in order;
 a crash before initialization finishes can lose them. The startup buffer is limited to 2 MiB of
 encoded entries, with older entries dropped and a distinct Status notice shown if it fills. Once
-storage is ready, each accepted entry is synced before Timber returns, so logging can add disk
-latency on its calling thread. Messages and separate throwable traces are each limited to 12,000 characters and
+storage is ready, each accepted entry is written to the open journal file before Timber returns,
+which adds a small amount of latency on the calling thread. By default only entries at Error
+priority and above are also forced to storage (`fsync`); process crashes never need that, since the
+operating system already holds the data. Choose `.journalSync(JournalSyncPolicy.EVERY_ENTRY)` to
+force every entry, or `NEVER` to skip it entirely. Messages and separate throwable traces are each limited to 12,000 characters and
 marked when truncated. An incomplete tail record after a crash is discarded while earlier complete
 records remain readable. Disk failure leaves the in-memory store operating and appears on Status.
 Persistence covers process crashes; it does not claim durability against device power loss.
@@ -104,6 +107,23 @@ call wins, replacing any previous callback or opt-out choice.
 
 The viewer also remembers one UI preference, whether long lines wrap in the entry details, in a
 private `SharedPreferences` file named `pnv_logviewer`; it never stores log content there.
+
+## Custom log sources
+
+An app that keeps its own log store can implement `LogSource` and check it from a unit test with
+`LogSourceContract`. It needs no test-framework dependency and fails with an `AssertionError`
+naming the broken rule: unique sessions, entries oldest first with increasing IDs, immutable
+snapshots, and either a `changes` emission or a working manual refresh when `changes` is null.
+
+```kotlin
+LogSourceContract.verify(source = MyLogSource(store), emitEntry = { store.add(entry("new")) })
+```
+
+## Localization
+
+All viewer text lives in `strings.xml` under `pnv_`-prefixed names, so a host app can translate it
+by adding a `values-xx/strings.xml` with the same names, or override a string in its own `values/`.
+Shared exit details and traces use the device language too. Log content is never translated.
 
 ## Process exits
 

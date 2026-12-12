@@ -1,17 +1,23 @@
 package com.pedronveloso.logviewer
 
+import android.content.res.Resources
 import android.util.Log
+import androidx.annotation.StringRes
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-internal enum class LogLevel(internal val priority: Int, internal val shortLabel: String) {
-  VERBOSE(Log.VERBOSE, "V"),
-  DEBUG(Log.DEBUG, "D"),
-  INFO(Log.INFO, "I"),
-  WARN(Log.WARN, "W"),
-  ERROR(Log.ERROR, "E"),
-  ASSERT(Log.ASSERT, "A");
+internal enum class LogLevel(
+  internal val priority: Int,
+  internal val shortLabel: String,
+  @StringRes internal val nameRes: Int,
+) {
+  VERBOSE(Log.VERBOSE, "V", R.string.pnv_level_verbose),
+  DEBUG(Log.DEBUG, "D", R.string.pnv_level_debug),
+  INFO(Log.INFO, "I", R.string.pnv_level_info),
+  WARN(Log.WARN, "W", R.string.pnv_level_warning),
+  ERROR(Log.ERROR, "E", R.string.pnv_level_error),
+  ASSERT(Log.ASSERT, "A", R.string.pnv_level_assert);
 
   internal companion object {
     internal fun fromPriority(priority: Int): LogLevel =
@@ -52,15 +58,19 @@ internal fun formatLogEntries(entries: List<LogEntry>): String {
   }
 }
 
-internal fun formatElapsedTime(previousMillis: Long?, currentMillis: Long): String? {
+internal fun formatElapsedTime(
+  resources: Resources,
+  previousMillis: Long?,
+  currentMillis: Long,
+): String? {
   if (previousMillis == null || currentMillis < previousMillis) return null
   val elapsed = currentMillis - previousMillis
   return when {
-    elapsed < 1_000 -> "+$elapsed ms"
-    elapsed < 60_000 -> "+${elapsed / 1_000}s"
-    elapsed < 3_600_000 -> "+${elapsed / 60_000}m"
-    elapsed < 86_400_000 -> "+${elapsed / 3_600_000}h"
-    else -> "+${elapsed / 86_400_000}d"
+    elapsed < 1_000 -> resources.getString(R.string.pnv_elapsed_ms, elapsed)
+    elapsed < 60_000 -> resources.getString(R.string.pnv_elapsed_seconds, elapsed / 1_000)
+    elapsed < 3_600_000 -> resources.getString(R.string.pnv_elapsed_minutes, elapsed / 60_000)
+    elapsed < 86_400_000 -> resources.getString(R.string.pnv_elapsed_hours, elapsed / 3_600_000)
+    else -> resources.getString(R.string.pnv_elapsed_days, elapsed / 86_400_000)
   }
 }
 
@@ -74,87 +84,65 @@ internal data class StatusMessage(
 )
 
 /** Pure status rules shared by the UI and tests. */
-internal fun statusMessages(capabilities: LogCapabilities, health: LogHealth): List<StatusMessage> =
-  buildList {
-    if (health.installed == false) {
-      add(
-        StatusMessage(
-          "Capture is not installed",
-          "Call capture.install() during app startup.",
-          true,
-        ),
-      )
-    }
-    if (!capabilities.hasInMemoryLogs && !capabilities.persistsAcrossCrashes) {
-      add(
-        StatusMessage(
-          "No log source configured",
-          "Connect an in-memory or persistent Timber log source.",
-          true,
-        ),
-      )
-    }
-    if (capabilities.hasInMemoryLogs && !capabilities.persistsAcrossCrashes) {
-      add(
-        StatusMessage(
-          "Logs live only in memory",
-          "Enable persistent capture to keep logs after a crash or process restart.",
-          true,
-        ),
-      )
-    }
-    if (!capabilities.hasLiveUpdates) {
-      add(
-        StatusMessage(
-          "Live updates unavailable",
-          "Provide a change flow to enable Follow; use Refresh until then.",
-          true,
-        ),
-      )
-    }
-    if (
-      !capabilities.redactionConfigured &&
-        capabilities.redactionOption == RedactionOption.NOT_SPECIFIED
-    ) {
-      add(
-        StatusMessage(
-          "Redaction is not configured",
-          "Redact sensitive values before logs are stored or shared.",
-          true,
-        ),
-      )
-    }
-    health.readError?.let { add(StatusMessage("Reading logs failed", it, true)) }
-    health.writeError?.let {
-      add(StatusMessage("Persistent writes failed", "$it. In-memory capture continues.", true))
-    }
-    if (health.startupEntriesDropped) {
-      add(
-        StatusMessage(
-          "Startup logs were dropped",
-          "The startup buffer filled before storage was ready; some earlier entries were not persisted.",
-          true,
-        ),
-      )
-    }
-    if (capabilities.persistsAcrossCrashes && health.writeError == null) {
-      add(
-        StatusMessage(
-          "Crash persistence configured",
-          if (capabilities.isLibraryCapture)
-            "The library buffers early entries, then writes later entries to app-private storage before Timber returns."
-          else "Persistence is declared by the host app and cannot be verified by this viewer.",
-          false,
-        ),
-      )
-    }
-    if (capabilities.hasLiveUpdates) {
-      add(
-        StatusMessage(
-          "Live updates available",
-          "Follow can track new entries while this screen is open.",
-          false,
-        ),
-      )
-    }
+internal fun statusMessages(
+  resources: Resources,
+  capabilities: LogCapabilities,
+  health: LogHealth,
+): List<StatusMessage> = buildList {
+  fun problem(@StringRes title: Int, @StringRes detail: Int) =
+    add(StatusMessage(resources.getString(title), resources.getString(detail), true))
+  if (health.installed == false) {
+    problem(R.string.pnv_status_not_installed, R.string.pnv_status_not_installed_detail)
   }
+  if (!capabilities.hasInMemoryLogs && !capabilities.persistsAcrossCrashes) {
+    problem(R.string.pnv_status_no_source, R.string.pnv_status_no_source_detail)
+  }
+  if (capabilities.hasInMemoryLogs && !capabilities.persistsAcrossCrashes) {
+    problem(R.string.pnv_status_memory_only, R.string.pnv_status_memory_only_detail)
+  }
+  if (!capabilities.hasLiveUpdates) {
+    problem(R.string.pnv_status_no_live_updates, R.string.pnv_status_no_live_updates_detail)
+  }
+  if (
+    !capabilities.redactionConfigured &&
+      capabilities.redactionOption == RedactionOption.NOT_SPECIFIED
+  ) {
+    problem(R.string.pnv_status_no_redaction, R.string.pnv_status_no_redaction_detail)
+  }
+  health.readError?.let {
+    add(StatusMessage(resources.getString(R.string.pnv_status_read_failed), it, true))
+  }
+  health.writeError?.let {
+    add(
+      StatusMessage(
+        resources.getString(R.string.pnv_status_write_failed),
+        resources.getString(R.string.pnv_status_write_failed_detail, it),
+        true,
+      ),
+    )
+  }
+  if (health.startupEntriesDropped) {
+    problem(R.string.pnv_status_startup_dropped, R.string.pnv_status_startup_dropped_detail)
+  }
+  if (capabilities.persistsAcrossCrashes && health.writeError == null) {
+    add(
+      StatusMessage(
+        resources.getString(R.string.pnv_status_persistence),
+        resources.getString(
+          if (capabilities.isLibraryCapture) R.string.pnv_status_persistence_library
+          else R.string.pnv_status_persistence_app,
+        ),
+        false,
+      ),
+    )
+  }
+  if (capabilities.hasLiveUpdates) {
+    add(
+      StatusMessage(
+        resources.getString(R.string.pnv_status_live_updates),
+        resources.getString(R.string.pnv_status_live_updates_detail),
+        false,
+      ),
+    )
+  }
+}

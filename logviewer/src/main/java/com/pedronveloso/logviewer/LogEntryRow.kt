@@ -34,7 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -52,11 +54,15 @@ import java.util.Locale
 
 @Composable
 internal fun LogRow(entry: LogEntry, previousTimestamp: Long?, onClick: () -> Unit) {
+  val resources = LocalResources.current
   val level = LogLevel.fromPriority(entry.priority)
   Column(
     Modifier.fillMaxWidth()
       .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(8.dp))
-      .clickable(onClickLabel = "Show log details", onClick = onClick)
+      .clickable(
+        onClickLabel = stringResource(R.string.pnv_show_log_details),
+        onClick = onClick,
+      )
       .testTag("log_entry_${entry.id}")
       .padding(10.dp),
   ) {
@@ -78,14 +84,14 @@ internal fun LogRow(entry: LogEntry, previousTimestamp: Long?, onClick: () -> Un
       if (entry.throwableStackTrace != null) {
         Icon(
           Icons.Outlined.ErrorOutline,
-          contentDescription = "Has exception details",
+          contentDescription = stringResource(R.string.pnv_has_exception_details),
           tint = levelColor(level),
           modifier = Modifier.padding(horizontal = 4.dp).size(16.dp),
         )
       }
       Column(horizontalAlignment = Alignment.End) {
         Text(formatTime(entry.timestampMillis), style = MaterialTheme.typography.labelSmall)
-        formatElapsedTime(previousTimestamp, entry.timestampMillis)?.let {
+        formatElapsedTime(resources, previousTimestamp, entry.timestampMillis)?.let {
           Text(
             it,
             style = MaterialTheme.typography.labelSmall,
@@ -134,6 +140,7 @@ internal fun TabletLogRow(
   selected: Boolean,
   onClick: () -> Unit,
 ) {
+  val resources = LocalResources.current
   val level = LogLevel.fromPriority(entry.priority)
   Box(
     Modifier.fillMaxWidth()
@@ -150,7 +157,7 @@ internal fun TabletLogRow(
     val timing =
       listOfNotNull(
           formatTime(entry.timestampMillis),
-          formatElapsedTime(previousTimestamp, entry.timestampMillis),
+          formatElapsedTime(resources, previousTimestamp, entry.timestampMillis),
         )
         .joinToString(" · ")
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -158,7 +165,7 @@ internal fun TabletLogRow(
         Text(level.shortLabel, color = levelColor(level), fontFamily = FontFamily.Monospace)
         Spacer(Modifier.width(8.dp))
         Text(
-          styledTag(entry.tag ?: "(no tag)", multiline = false),
+          styledTag(entry.tag ?: stringResource(R.string.pnv_no_tag), multiline = false),
           style = MaterialTheme.typography.labelMedium,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
@@ -167,7 +174,7 @@ internal fun TabletLogRow(
         if (entry.throwableStackTrace != null) {
           Icon(
             Icons.Outlined.ErrorOutline,
-            contentDescription = "Has exception details",
+            contentDescription = stringResource(R.string.pnv_has_exception_details),
             tint = levelColor(level),
             modifier = Modifier.padding(horizontal = 4.dp).size(16.dp),
           )
@@ -225,7 +232,7 @@ internal fun LogDetailsPane(
   ) {
     if (entry == null) {
       Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("Select a log entry", modifier = Modifier.padding(24.dp))
+        Text(stringResource(R.string.pnv_select_log_entry), modifier = Modifier.padding(24.dp))
       }
     } else {
       LogDetailsContent(
@@ -253,6 +260,7 @@ private fun LogDetailsContent(
   previousTimestamp: Long? = null,
   hiddenByFilters: Boolean = false,
 ) {
+  val resources = LocalResources.current
   key(entry.sessionId, entry.id) {
     Column(
       modifier
@@ -262,28 +270,35 @@ private fun LogDetailsContent(
         .padding(bottom = 24.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Text("Log details", style = MaterialTheme.typography.titleLarge)
+      Text(stringResource(R.string.pnv_log_details), style = MaterialTheme.typography.titleLarge)
       Text(
-        styledTag(entry.tag ?: "(no tag)"),
+        styledTag(entry.tag ?: stringResource(R.string.pnv_no_tag)),
         style = MaterialTheme.typography.titleMedium,
       )
       Text(
-        "${LogLevel.fromPriority(entry.priority).accessibilityName} · ${formatTime(entry.timestampMillis)}",
+        stringResource(
+          R.string.pnv_level_and_time,
+          stringResource(LogLevel.fromPriority(entry.priority).nameRes),
+          formatTime(entry.timestampMillis),
+        ),
         style = MaterialTheme.typography.labelMedium,
       )
       session?.let {
         Text(
-          if (it.isCurrent) "Current session"
-          else "Session: ${formatSessionDate(it.startedAtMillis)}",
+          if (it.isCurrent) stringResource(R.string.pnv_current_session)
+          else stringResource(R.string.pnv_session_date, formatSessionDate(it.startedAtMillis)),
           style = MaterialTheme.typography.labelMedium,
         )
       }
-      formatElapsedTime(previousTimestamp, entry.timestampMillis)?.let {
-        Text("Since previous visible entry: $it", style = MaterialTheme.typography.labelMedium)
+      formatElapsedTime(resources, previousTimestamp, entry.timestampMillis)?.let {
+        Text(
+          stringResource(R.string.pnv_since_previous_entry, it),
+          style = MaterialTheme.typography.labelMedium,
+        )
       }
       if (hiddenByFilters) {
         Text(
-          "Selected entry is hidden by filters.",
+          stringResource(R.string.pnv_entry_hidden_by_filters),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -293,7 +308,7 @@ private fun LogDetailsContent(
         enabled = !entry.tag.isNullOrBlank(),
         modifier = Modifier.testTag("filter_logs_like_this"),
       ) {
-        Text("Filter logs like this")
+        Text(stringResource(R.string.pnv_filter_like_this))
       }
       if (entry.message.isNotEmpty() || entry.throwableStackTrace != null) {
         Row(
@@ -308,7 +323,7 @@ private fun LogDetailsContent(
           horizontalArrangement = Arrangement.SpaceBetween,
         ) {
           Text(
-            "Wrap long lines",
+            stringResource(R.string.pnv_wrap_long_lines),
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.weight(1f),
           )
@@ -323,7 +338,7 @@ private fun LogDetailsContent(
         )
       }
       entry.throwableStackTrace?.let {
-        Text("Throwable", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.pnv_throwable), style = MaterialTheme.typography.titleSmall)
         WrappableText(
           it,
           style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
@@ -349,10 +364,6 @@ internal fun levelColor(level: LogLevel): Color =
       else Color(0xFFFF9E9E)
     LogLevel.ASSERT -> MaterialTheme.colorScheme.error
   }
-
-internal val LogLevel.accessibilityName: String
-  get() =
-    if (this == LogLevel.WARN) "Warning" else name.lowercase().replaceFirstChar(Char::uppercaseChar)
 
 internal fun cappedCount(count: Int): String =
   if (count > MAX_DISPLAYED_ENTRY_COUNT) "$MAX_DISPLAYED_ENTRY_COUNT+" else count.toString()

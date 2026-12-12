@@ -123,7 +123,11 @@ class TimberLogCaptureTest {
 
     assertThat(capture.capabilities.value.redactionConfigured).isFalse()
     assertThat(capture.capabilities.value.redactionOption).isEqualTo(RedactionOption.NO_REDACTION)
-    assertThat(statusMessages(capture.capabilities.value, capture.health.value).map { it.title })
+    assertThat(
+        statusMessages(context.resources, capture.capabilities.value, capture.health.value).map {
+          it.title
+        },
+      )
       .doesNotContain("Redaction is not configured")
     val entry = capture.entries(capture.sessions().first().id).single()
     assertThat(entry.tag).isEqualTo("person@example.com")
@@ -149,7 +153,8 @@ class TimberLogCaptureTest {
         assertThat(capture.capabilities.value.redactionOption)
           .isEqualTo(RedactionOption.NOT_SPECIFIED)
         assertThat(
-            statusMessages(capture.capabilities.value, capture.health.value).map { it.title },
+            statusMessages(context.resources, capture.capabilities.value, capture.health.value)
+              .map { it.title },
           )
           .contains("Redaction is not configured")
       }

@@ -15,6 +15,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ExitDetailsTest {
+  private val resources
+    get() = ApplicationProvider.getApplicationContext<Context>().resources
+
   private lateinit var context: Context
 
   @Before
@@ -127,21 +130,23 @@ class ExitDetailsTest {
 
   @Test
   fun statusNamesSignalsAndExitCodes() {
-    assertThat(exit(ExitReason.MemoryLimit, 17, status = 9).statusText)
+    assertThat(exit(ExitReason.MemoryLimit, 17, status = 9).statusText(resources))
       .isEqualTo("Signal 9 (SIGKILL)")
-    assertThat(exit(ExitReason.NativeCrash, 5, status = 11).statusText)
+    assertThat(exit(ExitReason.NativeCrash, 5, status = 11).statusText(resources))
       .isEqualTo("Signal 11 (SIGSEGV)")
-    assertThat(exit(ExitReason.Signaled, 2, status = 30).statusText).isEqualTo("Signal 30")
-    assertThat(exit(ExitReason.ExitSelf, 1, status = 3).statusText).isEqualTo("Exit code 3")
-    assertThat(exit(ExitReason.MemoryLimit, 17).statusText).isNull()
-    assertThat(exit(ExitReason.Crash, 4).statusText).isNull()
+    assertThat(exit(ExitReason.Signaled, 2, status = 30).statusText(resources))
+      .isEqualTo("Signal 30")
+    assertThat(exit(ExitReason.ExitSelf, 1, status = 3).statusText(resources))
+      .isEqualTo("Exit code 3")
+    assertThat(exit(ExitReason.MemoryLimit, 17).statusText(resources)).isNull()
+    assertThat(exit(ExitReason.Crash, 4).statusText(resources)).isNull()
   }
 
   @Test
   fun anrTypesHaveLabels() {
-    assertThat(AnrDetails(2, 5_000, true, 1).typeLabel).isEqualTo("Input dispatch")
-    assertThat(AnrDetails(10, 5_000, true, 1).typeLabel).isEqualTo("Application start")
-    assertThat(AnrDetails(99, 5_000, true, 1).typeLabel).isEqualTo("Other")
+    assertThat(AnrDetails(2, 5_000, true, 1).typeLabel(resources)).isEqualTo("Input dispatch")
+    assertThat(AnrDetails(10, 5_000, true, 1).typeLabel(resources)).isEqualTo("Application start")
+    assertThat(AnrDetails(99, 5_000, true, 1).typeLabel(resources)).isEqualTo("Other")
   }
 
   @Test
@@ -155,7 +160,7 @@ class ExitDetailsTest {
           sessionId = "0001790399000-3f2a9c1b",
           appNote = "model: Voz",
         )
-    val text = anr.detailsText(trace = "\"main\" prio=5")
+    val text = anr.detailsText(resources, trace = "\"main\" prio=5")
     assertThat(text).contains("Reason: ANR (code 6)")
     assertThat(text).contains("ANR timeout: 5 s")
     assertThat(text).contains("User could see it: Yes")
@@ -163,7 +168,7 @@ class ExitDetailsTest {
     assertThat(text).contains("App note: model: Voz")
     assertThat(text).contains("Trace: ANR thread dump")
     assertThat(text).endsWith("Trace\n\"main\" prio=5")
-    assertThat(exit(ExitReason.Crash, 4).detailRows()).contains("Trace" to "None kept")
+    assertThat(exit(ExitReason.Crash, 4).detailRows(resources)).contains("Trace" to "None kept")
   }
 
   @Test
@@ -305,9 +310,9 @@ class ExitDetailsTest {
   fun exportNamesAreSortableAndRelativeTimesRead() {
     assertThat(exit(ExitReason.Anr, 6).exportFileName("anr", "txt"))
       .matches("anr-\\d{8}-\\d{6}\\.txt")
-    assertThat(relativeTime(0, 30_000)).isEqualTo("just now")
-    assertThat(relativeTime(0, 5 * 60_000)).isEqualTo("5 min ago")
-    assertThat(relativeTime(0, 3 * 3_600_000)).isEqualTo("3 h ago")
-    assertThat(relativeTime(0, 3 * 86_400_000)).isEqualTo("3 days ago")
+    assertThat(relativeTime(resources, 0, 30_000)).isEqualTo("just now")
+    assertThat(relativeTime(resources, 0, 5 * 60_000)).isEqualTo("5 min ago")
+    assertThat(relativeTime(resources, 0, 3 * 3_600_000)).isEqualTo("3 h ago")
+    assertThat(relativeTime(resources, 0, 3 * 86_400_000)).isEqualTo("3 days ago")
   }
 }

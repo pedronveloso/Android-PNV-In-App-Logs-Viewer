@@ -1,5 +1,6 @@
 package com.pedronveloso.logviewer
 
+import android.content.res.Resources
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,7 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -48,6 +51,7 @@ internal fun StatusContent(
   onDismissExits: () -> Unit = {},
   onSelectExit: (ProcessExit) -> Unit = {},
 ) {
+  val resources = LocalResources.current
   LazyColumn(
     modifier,
     contentPadding = PaddingValues(16.dp),
@@ -55,35 +59,39 @@ internal fun StatusContent(
   ) {
     item {
       Text(
-        when {
-          !capabilities.hasInMemoryLogs && !capabilities.persistsAcrossCrashes -> "No log source"
-          capabilities.isLibraryCapture -> "Library capture"
-          else -> "App-provided source"
-        },
+        stringResource(
+          when {
+            !capabilities.hasInMemoryLogs && !capabilities.persistsAcrossCrashes ->
+              R.string.pnv_source_none
+            capabilities.isLibraryCapture -> R.string.pnv_source_library
+            else -> R.string.pnv_source_app
+          },
+        ),
         style = MaterialTheme.typography.titleMedium,
       )
     }
-    items(statusMessages(capabilities, health)) { message -> StatusCard(message) }
+    items(statusMessages(resources, capabilities, health)) { message -> StatusCard(message) }
     health.lastDiskWriteMillis?.let { last ->
       item {
         Text(
-          "Last disk write: ${formatSessionDate(last)}",
+          stringResource(R.string.pnv_last_disk_write, formatSessionDate(last)),
           style = MaterialTheme.typography.bodySmall,
         )
       }
     }
-    if (exitState != null) processExitItems(exitState, onDismissExits, onSelectExit)
+    if (exitState != null) processExitItems(resources, exitState, onDismissExits, onSelectExit)
   }
 }
 
 private fun LazyListScope.processExitItems(
+  resources: Resources,
   state: ProcessExitState,
   onDismiss: () -> Unit,
   onSelect: (ProcessExit) -> Unit,
 ) {
   item {
     Text(
-      "Previous exits",
+      stringResource(R.string.pnv_previous_exits),
       style = MaterialTheme.typography.titleMedium,
       modifier = Modifier.padding(top = 8.dp),
     )
@@ -93,23 +101,34 @@ private fun LazyListScope.processExitItems(
       item {
         StatusCard(
           StatusMessage(
-            "Exit history unavailable",
-            "Android records why the app stopped from Android 11 (API 30).",
+            stringResource(R.string.pnv_exit_history_unavailable),
+            stringResource(R.string.pnv_exit_history_unavailable_detail),
             false,
           ),
         )
       }
     ProcessExitState.Loading ->
-      item { Text("Reading exit history...", style = MaterialTheme.typography.bodyMedium) }
+      item {
+        Text(
+          stringResource(R.string.pnv_reading_exit_history),
+          style = MaterialTheme.typography.bodyMedium,
+        )
+      }
     is ProcessExitState.Failed ->
-      item { StatusCard(StatusMessage("Could not read exit history", state.message, true)) }
+      item {
+        StatusCard(
+          StatusMessage(stringResource(R.string.pnv_exit_history_failed), state.message, true),
+        )
+      }
     is ProcessExitState.Loaded -> {
       if (state.exits.isEmpty()) {
-        item { Text("No exits recorded.", style = MaterialTheme.typography.bodyMedium) }
+        item {
+          Text(stringResource(R.string.pnv_no_exits), style = MaterialTheme.typography.bodyMedium)
+        }
       }
       items(state.pending, key = { "pending-${it.timestampMillis}-${it.pid}" }) { exit ->
         StatusCard(
-          exit.statusMessage(isProblem = true),
+          exit.statusMessage(resources, isProblem = true),
           onClick = { onSelect(exit) },
           testTag = "exit_card_${exit.pid}",
         )
@@ -117,16 +136,20 @@ private fun LazyListScope.processExitItems(
       if (state.pending.isNotEmpty()) {
         item {
           OutlinedButton(onClick = onDismiss, modifier = Modifier.testTag("dismiss_exits")) {
-            Text(if (state.pending.size == 1) "Dismiss" else "Dismiss all")
+            Text(
+              stringResource(
+                if (state.pending.size == 1) R.string.pnv_dismiss else R.string.pnv_dismiss_all,
+              ),
+            )
           }
         }
       }
       val reviewed = state.exits - state.pending.toSet()
       items(reviewed, key = { "exit-${it.timestampMillis}-${it.pid}" }) { exit ->
         StatusCard(
-          exit.statusMessage(isProblem = false),
+          exit.statusMessage(resources, isProblem = false),
           showIcon = false,
-          accessibilityState = "Previous exit",
+          accessibilityState = stringResource(R.string.pnv_previous_exit),
           onClick = { onSelect(exit) },
           testTag = "exit_card_${exit.pid}",
         )
@@ -136,10 +159,18 @@ private fun LazyListScope.processExitItems(
 }
 
 /** One exit as a status card: when and why, and what it means. The rest waits in its sheet. */
-internal fun ProcessExit.statusMessage(isProblem: Boolean): StatusMessage =
+internal fun ProcessExit.statusMessage(resources: Resources, isProblem: Boolean): StatusMessage =
   StatusMessage(
-    "${reason.label} • ${formatSessionDate(timestampMillis)}",
-    "${reason.explanation} $whereText",
+    resources.getString(
+      R.string.pnv_exit_summary_title,
+      resources.getString(reason.labelRes),
+      formatSessionDate(timestampMillis),
+    ),
+    resources.getString(
+      R.string.pnv_exit_summary_detail,
+      resources.getString(reason.explanationRes),
+      whereText(resources),
+    ),
     isProblem,
   )
 
@@ -165,8 +196,10 @@ private fun StatusCard(
   showIcon: Boolean = true,
   onClick: (() -> Unit)? = null,
   testTag: String? = null,
-  accessibilityState: String = if (message.isProblem) "Action needed" else "Healthy",
+  accessibilityState: String =
+    stringResource(if (message.isProblem) R.string.pnv_action_needed else R.string.pnv_healthy),
 ) {
+  val showDetailsLabel = stringResource(R.string.pnv_show_details)
   val statusColor =
     if (message.isProblem) problemColor()
     else if (showIcon) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
@@ -176,7 +209,7 @@ private fun StatusCard(
       .semantics(mergeDescendants = true) {
         stateDescription = accessibilityState
         if (onClick != null)
-          onClick(label = "Show details") {
+          onClick(label = showDetailsLabel) {
             onClick()
             true
           }
