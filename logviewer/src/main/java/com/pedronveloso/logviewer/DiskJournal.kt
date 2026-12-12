@@ -30,6 +30,7 @@ internal class DiskJournal(
   context: Context,
   private val currentId: String,
   private val syncPolicy: JournalSyncPolicy = JournalSyncPolicy.ERRORS,
+  private val sync: (RandomAccessFile) -> Unit = { it.fd.sync() },
 ) : Journal, Closeable {
   private var output: RandomAccessFile? = null
   private var outputLength = 0L
@@ -61,7 +62,7 @@ internal class DiskJournal(
       }
       segment.write(record.array())
       outputLength += record.capacity()
-      if (shouldSync(entry)) segment.fd.sync()
+      if (shouldSync(entry)) sync(segment)
     } catch (failure: Exception) {
       // A stale handle must not be reused; the next write reopens the file.
       closeOutput()
@@ -79,8 +80,11 @@ internal class DiskJournal(
   private fun openCurrent(): RandomAccessFile =
     output
       ?: RandomAccessFile(file(currentId, 0), "rw").also {
-        it.seek(it.length())
-        outputLength = it.length()
+        // Drop a torn tail, or new records would sit behind it where readers stop.
+        val valid = scan(it).second
+        if (valid < it.length()) it.setLength(valid)
+        it.seek(valid)
+        outputLength = valid
         output = it
       }
 
@@ -92,6 +96,7 @@ internal class DiskJournal(
 
   @Synchronized override fun close() = closeOutput()
 
+  @Synchronized
   override fun read(sessionId: String): List<LogEntry> =
     if (VALID_ID.matches(sessionId))
       listOf(file(sessionId, 1), file(sessionId, 0)).flatMap { readFile(it, sessionId) }
@@ -127,20 +132,29 @@ internal class DiskJournal(
 
   private fun readFile(file: File, sessionId: String): List<LogEntry> {
     if (!file.isFile) return emptyList()
+    return RandomAccessFile(file, "r").use { scan(it, sessionId).first }
+  }
+
+  /** Reads records from the start; returns them and the length of the valid prefix. */
+  private fun scan(
+    input: RandomAccessFile,
+    sessionId: String = currentId,
+  ): Pair<List<LogEntry>, Long> {
     val entries = ArrayList<LogEntry>()
-    RandomAccessFile(file, "r").use { input ->
-      while (input.filePointer + HEADER_BYTES <= input.length()) {
-        val size = input.readInt()
-        val checksum = input.readInt()
-        if (size !in 1..MAX_RECORD_BYTES || input.filePointer + size > input.length()) break
-        val payload = ByteArray(size)
-        input.readFully(payload)
-        if (CRC32().apply { update(payload) }.value.toInt() != checksum) break
-        val decoded = runCatching { decode(payload, sessionId) }.getOrNull() ?: break
-        entries.add(decoded)
-      }
+    var valid = 0L
+    input.seek(0)
+    while (input.filePointer + HEADER_BYTES <= input.length()) {
+      val size = input.readInt()
+      val checksum = input.readInt()
+      if (size !in 1..MAX_RECORD_BYTES || input.filePointer + size > input.length()) break
+      val payload = ByteArray(size)
+      input.readFully(payload)
+      if (CRC32().apply { update(payload) }.value.toInt() != checksum) break
+      val decoded = runCatching { decode(payload, sessionId) }.getOrNull() ?: break
+      entries.add(decoded)
+      valid = input.filePointer
     }
-    return entries
+    return entries to valid
   }
 
   private fun decode(payload: ByteArray, sessionId: String): LogEntry {
