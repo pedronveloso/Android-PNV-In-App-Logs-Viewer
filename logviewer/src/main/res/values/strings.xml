@@ -99,6 +99,12 @@
   <string name="pnv_exit_history_unavailable">Exit history unavailable</string>
   <string name="pnv_exit_history_unavailable_detail">Android records why the app stopped from Android 11 (API 30).</string>
   <string name="pnv_reading_exit_history">Reading exit history…</string>
+  <string name="pnv_error_list_sessions">Could not list sessions</string>
+  <string name="pnv_error_read_logs">Could not read logs</string>
+  <string name="pnv_error_clear_logs">Could not clear logs</string>
+  <string name="pnv_error_prepare_logs">Could not prepare logs</string>
+  <string name="pnv_error_write_logs">Could not write logs</string>
+  <string name="pnv_error_prepare_export">Could not prepare export</string>
   <string name="pnv_exit_history_failed">Could not read exit history</string>
   <string name="pnv_no_exits">No exits recorded.</string>
   <string name="pnv_dismiss">Dismiss</string>

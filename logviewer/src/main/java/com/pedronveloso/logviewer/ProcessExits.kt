@@ -279,7 +279,11 @@ internal constructor(
         )
       }
       .onFailure {
-        publish(ProcessExitState.Failed(it.message ?: "Could not read exit history"))
+        publish(
+          ProcessExitState.Failed(
+            it.message ?: appContext.getString(R.string.pnv_exit_history_failed),
+          ),
+        )
       }
   }
 

@@ -47,7 +47,7 @@ internal fun shareLogs(context: Context, text: String) {
 internal fun exportFile(context: Context, name: String, write: (OutputStream) -> Unit): File {
   val directory = File(context.cacheDir, "pnv-logviewer-exports")
   check(directory.isDirectory || directory.mkdirs() || directory.isDirectory) {
-    "Could not prepare export"
+    context.getString(R.string.pnv_error_prepare_export)
   }
   val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
   directory.listFiles()?.filter { it.lastModified() < cutoff }?.forEach(File::delete)

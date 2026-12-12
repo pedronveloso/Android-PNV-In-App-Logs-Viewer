@@ -121,9 +121,9 @@ LogSourceContract.verify(source = MyLogSource(store), emitEntry = { store.add(en
 
 ## Localization
 
-All viewer text lives in `strings.xml` under `pnv_`-prefixed names, so a host app can translate it
+All viewer UI text lives in `strings.xml` under `pnv_`-prefixed names, so a host app can translate it
 by adding a `values-xx/strings.xml` with the same names, or override a string in its own `values/`.
-Shared exit details and traces use the device language too. Log content is never translated.
+Shared exit details and traces use the device language too. Log content is never translated, and error details taken from an exception's message appear as the system reports them.
 
 ## Process exits
 

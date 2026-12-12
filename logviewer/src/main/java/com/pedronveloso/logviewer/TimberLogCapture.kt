@@ -314,7 +314,9 @@ internal constructor(
         }
           .getOrElse {
             mutableHealth.value =
-              mutableHealth.value.copy(readError = it.message ?: "Could not list sessions")
+              mutableHealth.value.copy(
+                readError = it.message ?: appContext.getString(R.string.pnv_error_list_sessions),
+              )
             emptyList()
           }
         listOf(current) + diskSessions.filterNot { it.id == sessionId }
@@ -331,7 +333,9 @@ internal constructor(
         }
           .getOrElse {
             mutableHealth.value =
-              mutableHealth.value.copy(readError = it.message ?: "Could not read logs")
+              mutableHealth.value.copy(
+                readError = it.message ?: appContext.getString(R.string.pnv_error_read_logs),
+              )
             emptyList()
           }
         if (sessionId != this@TimberLogCapture.sessionId) diskEntries
@@ -348,7 +352,9 @@ internal constructor(
         runCatching { journal?.clear(sessionId) }
           .onFailure {
             mutableHealth.value =
-              mutableHealth.value.copy(writeError = it.message ?: "Could not clear logs")
+              mutableHealth.value.copy(
+                writeError = it.message ?: appContext.getString(R.string.pnv_error_clear_logs),
+              )
           }
         revision.value += 1
       }
@@ -364,7 +370,9 @@ internal constructor(
           pending.clear()
           pendingBytes = 0
           mutableHealth.value =
-            mutableHealth.value.copy(writeError = failure.message ?: "Could not prepare logs")
+            mutableHealth.value.copy(
+              writeError = failure.message ?: appContext.getString(R.string.pnv_error_prepare_logs),
+            )
           initialization.complete(Unit)
         }
         return
@@ -388,7 +396,9 @@ internal constructor(
           pendingBytes = 0
           diskWritable = false
           mutableHealth.value =
-            mutableHealth.value.copy(writeError = failure.message ?: "Could not write logs")
+            mutableHealth.value.copy(
+              writeError = failure.message ?: appContext.getString(R.string.pnv_error_write_logs),
+            )
           initialization.complete(Unit)
         }
         return
@@ -440,7 +450,9 @@ internal constructor(
           .onFailure {
             diskWritable = false
             mutableHealth.value =
-              mutableHealth.value.copy(writeError = it.message ?: "Could not write logs")
+              mutableHealth.value.copy(
+                writeError = it.message ?: appContext.getString(R.string.pnv_error_write_logs),
+              )
           }
       } else if (persistAcrossCrashes && !initialization.isCompleted) {
         val bytes = DiskJournal.encodedRecordSize(entry)
