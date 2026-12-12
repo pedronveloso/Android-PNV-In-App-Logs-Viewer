@@ -1,56 +1,23 @@
 package com.pedronveloso.logviewer
 
-import android.content.ClipData
-import android.content.Context
-import android.content.Intent
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.VerticalAlignBottom
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -66,25 +33,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
-import java.io.File
-import java.io.OutputStream
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -116,6 +74,7 @@ public fun LogViewer(
   val effectiveCapabilities = capabilities.copy(hasLiveUpdates = liveUpdates)
   val health by source.health.collectAsState()
   val context = LocalContext.current
+  val resources = LocalResources.current
   val scope = rememberCoroutineScope()
   var tab by rememberSaveable { mutableIntStateOf(0) }
   var sessions by remember(source) { mutableStateOf<List<LogSession>>(emptyList()) }
@@ -171,7 +130,7 @@ public fun LogViewer(
       } catch (cancelled: CancellationException) {
         throw cancelled
       } catch (failure: Exception) {
-        error = failure.message ?: "Could not export logs"
+        error = failure.message ?: resources.getString(R.string.pnv_error_export)
       } finally {
         exporting = false
       }
@@ -210,7 +169,7 @@ public fun LogViewer(
         }
         .onFailure {
           if (it is CancellationException) throw it
-          error = it.message ?: "Could not load logs"
+          error = it.message ?: resources.getString(R.string.pnv_error_load)
         }
     }
     reload()
@@ -259,7 +218,15 @@ public fun LogViewer(
           canRefresh = !liveUpdates,
           onRefresh = { refresh++ },
           onShare = {
-            exportLogs { launchShare(context, it.file, it.mimeType, "logs", "Share logs") }
+            exportLogs {
+              launchShare(
+                context,
+                it.file,
+                it.mimeType,
+                "logs",
+                resources.getString(R.string.pnv_share_logs_chooser),
+              )
+            }
           },
           onClear = {
             selectedSession?.let { sessionId ->
@@ -269,7 +236,7 @@ public fun LogViewer(
                     if (selectedEntryKey?.first == sessionId) selectedEntryKey = null
                     refresh++
                   }
-                  .onFailure { error = it.message ?: "Could not clear logs" }
+                  .onFailure { error = it.message ?: resources.getString(R.string.pnv_error_clear) }
               }
             }
           },
@@ -356,7 +323,12 @@ public fun LogViewer(
               if (expanded) Modifier.weight(LOG_LIST_PANE_WEIGHT) else Modifier.fillMaxWidth(),
             ) {
               Text(
-                "${filtered.size} of ${allEntries.size} entries",
+                pluralStringResource(
+                  R.plurals.pnv_entries_count,
+                  allEntries.size,
+                  filtered.size,
+                  allEntries.size,
+                ),
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
               )
@@ -406,7 +378,7 @@ public fun LogViewer(
             }
               .onFailure {
                 if (it is CancellationException) throw it
-                error = it.message ?: "Could not share the details"
+                error = it.message ?: resources.getString(R.string.pnv_error_share_details)
               }
           }
         }
@@ -426,7 +398,7 @@ public fun LogViewer(
               runCatching { shareExitTrace(context, processExits, exit) }
                 .onFailure {
                   if (it is CancellationException) throw it
-                  error = it.message ?: "Could not share the trace"
+                  error = it.message ?: resources.getString(R.string.pnv_error_share_trace)
                 }
             }
           },
@@ -438,13 +410,17 @@ public fun LogViewer(
         if (showIncludeLogs) {
           AlertDialog(
             onDismissRequest = { showIncludeLogs = false },
-            title = { Text("Include session logs?") },
-            text = { Text("Add this session's logs to the shared details?") },
+            title = { Text(stringResource(R.string.pnv_include_logs_title)) },
+            text = { Text(stringResource(R.string.pnv_include_logs_message)) },
             confirmButton = {
-              TextButton(onClick = { shareDetails(true) }) { Text("Include logs") }
+              TextButton(onClick = { shareDetails(true) }) {
+                Text(stringResource(R.string.pnv_include_logs))
+              }
             },
             dismissButton = {
-              TextButton(onClick = { shareDetails(false) }) { Text("Details only") }
+              TextButton(onClick = { shareDetails(false) }) {
+                Text(stringResource(R.string.pnv_details_only))
+              }
             },
             modifier = Modifier.testTag("include_session_logs_dialog"),
           )
@@ -467,583 +443,3 @@ public fun LogViewer(
     }
   }
 }
-
-@Composable
-private fun LogList(
-  entries: List<LogEntry>,
-  noEntries: Boolean,
-  listState: LazyListState,
-  compact: Boolean,
-  selectedEntryKey: Pair<String, Long>?,
-  onSelectEntry: (LogEntry) -> Unit,
-) {
-  if (entries.isEmpty()) {
-    LogEmptyState(noEntries)
-  } else {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-      val stackMetadata = shouldStackTabletMetadata(maxWidth, LocalDensity.current.fontScale)
-      LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize().testTag("log_list"),
-        contentPadding = PaddingValues(LogListContentPadding),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-      ) {
-        itemsIndexed(entries, key = { _, entry -> "${entry.sessionId}:${entry.id}" }) { index, entry
-          ->
-          val previousTimestamp = entries.getOrNull(index - 1)?.timestampMillis
-          if (compact) {
-            TabletLogRow(
-              entry = entry,
-              previousTimestamp = previousTimestamp,
-              stackMetadata = stackMetadata,
-              selected = (entry.sessionId to entry.id) == selectedEntryKey,
-              onClick = { onSelectEntry(entry) },
-            )
-          } else {
-            LogRow(entry, previousTimestamp, onClick = { onSelectEntry(entry) })
-          }
-        }
-      }
-    }
-  }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LogViewerTopBar(
-  showActions: Boolean,
-  canClear: Boolean,
-  canRefresh: Boolean,
-  onBack: () -> Unit,
-  onRefresh: () -> Unit,
-  onShare: () -> Unit,
-  onClear: () -> Unit,
-  showShare: Boolean = true,
-  exportAction: ExportAction? = null,
-  exporting: Boolean = false,
-  onCustomExport: () -> Unit = {},
-  selectedTab: Int? = null,
-  onSelectTab: (Int) -> Unit = {},
-  pendingExits: Int = 0,
-) {
-  TopAppBar(
-    title = {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Logs")
-        if (selectedTab != null) {
-          LogViewerTabs(
-            selectedTab,
-            onSelectTab,
-            Modifier.padding(start = 24.dp).width(240.dp),
-            pendingExits = pendingExits,
-          )
-        }
-      }
-    },
-    navigationIcon = {
-      IconButton(
-        onClick = onBack,
-        modifier = Modifier.semantics { contentDescription = "Go back" },
-      ) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-      }
-    },
-    actions = {
-      if (showActions) {
-        if (canRefresh) {
-          IconButton(
-            onClick = onRefresh,
-            modifier =
-              Modifier.testTag("refresh_logs").semantics { contentDescription = "Refresh logs" },
-          ) {
-            Icon(Icons.Default.Refresh, contentDescription = null)
-          }
-        }
-        if (showShare) {
-          IconButton(
-            onClick = onShare,
-            enabled = !exporting,
-            modifier = Modifier.semantics { contentDescription = "Share visible logs" },
-          ) {
-            Icon(Icons.Default.Share, contentDescription = null)
-          }
-        }
-        if (exportAction != null) {
-          IconButton(
-            onClick = onCustomExport,
-            enabled = !exporting,
-            modifier = Modifier.semantics { contentDescription = exportAction.contentDescription },
-          ) {
-            exportAction.icon()
-          }
-        }
-        if (canClear) {
-          IconButton(
-            onClick = onClear,
-            modifier = Modifier.semantics { contentDescription = "Clear logs in selected session" },
-          ) {
-            Icon(Icons.Default.DeleteSweep, contentDescription = null)
-          }
-        }
-      }
-    },
-  )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LogViewerTabs(
-  selectedTab: Int,
-  onSelectTab: (Int) -> Unit,
-  modifier: Modifier = Modifier,
-  pendingExits: Int = 0,
-) {
-  PrimaryTabRow(selectedTabIndex = selectedTab, modifier = modifier) {
-    Tab(
-      selected = selectedTab == 0,
-      onClick = { onSelectTab(0) },
-      text = { Text("Logs") },
-      modifier = Modifier.testTag("logs_tab").semantics { contentDescription = "Show logs" },
-    )
-    Tab(
-      selected = selectedTab == 1,
-      onClick = { onSelectTab(1) },
-      text = {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          if (pendingExits > 0) {
-            Icon(
-              Icons.Outlined.WarningAmber,
-              contentDescription = null,
-              tint = problemColor(),
-              modifier = Modifier.padding(end = 6.dp).size(18.dp).testTag("status_tab_warning"),
-            )
-          }
-          Text("Status")
-        }
-      },
-      modifier =
-        Modifier.testTag("status_tab").semantics {
-          contentDescription =
-            if (pendingExits > 0) {
-              "Show capture status, $pendingExits ${if (pendingExits == 1) "exit" else "exits"} to review"
-            } else {
-              "Show capture status"
-            }
-        },
-    )
-  }
-}
-
-@Composable
-private fun SessionSelector(
-  sessions: List<LogSession>,
-  selectedSessionId: String?,
-  onSelectSession: (LogSession) -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  var sessionMenu by remember { mutableStateOf(false) }
-  Box(modifier) {
-    val selected = sessions.firstOrNull { it.id == selectedSessionId }
-    TextButton(
-      onClick = { sessionMenu = true },
-      modifier =
-        Modifier.testTag("session_selector").semantics {
-          contentDescription =
-            when {
-              selected == null -> "Select log session"
-              selected.isCurrent -> "Select log session, current session"
-              else ->
-                "Select log session, previous session from ${formatSessionDate(selected.startedAtMillis)}"
-            }
-        },
-    ) {
-      Text(
-        if (selected?.isCurrent == true) "Current session ▾"
-        else "Previous session: ${selected?.startedAtMillis?.let(::formatSessionDate).orEmpty()} ▾",
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-      )
-    }
-    DropdownMenu(expanded = sessionMenu, onDismissRequest = { sessionMenu = false }) {
-      sessions.forEach { session ->
-        DropdownMenuItem(
-          modifier =
-            Modifier.testTag("session_${session.id}").semantics {
-              contentDescription =
-                if (session.isCurrent) "Select current session"
-                else "Select session from ${formatSessionDate(session.startedAtMillis)}"
-            },
-          text = {
-            Text(
-              if (session.isCurrent) "Current session"
-              else formatSessionDate(session.startedAtMillis),
-            )
-          },
-          onClick = {
-            onSelectSession(session)
-            sessionMenu = false
-          },
-        )
-      }
-    }
-  }
-}
-
-@Composable
-private fun LogSearchField(
-  query: String,
-  onQueryChange: (String) -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  OutlinedTextField(
-    value = query,
-    onValueChange = onQueryChange,
-    label = { Text("Filter by tag or message") },
-    trailingIcon =
-      if (query.isNotEmpty()) {
-        {
-          TextButton(
-            onClick = { onQueryChange("") },
-            modifier =
-              Modifier.testTag("clear_log_search").semantics {
-                contentDescription = "Clear filter text"
-              },
-          ) {
-            Text("Clear")
-          }
-        }
-      } else null,
-    singleLine = true,
-    modifier = modifier.testTag("log_search"),
-  )
-}
-
-@Composable
-private fun LogFilterRow(
-  selectedLevel: LogLevel,
-  warningCount: Int,
-  errorCount: Int,
-  follow: Boolean,
-  canFollow: Boolean,
-  onSelectLevel: (LogLevel) -> Unit,
-  onFollowChange: (Boolean) -> Unit,
-  fullLevelNames: Boolean = false,
-  showFollow: Boolean = true,
-) {
-  val chips: @Composable () -> Unit = {
-    LogLevel.entries.forEach { level ->
-      LogLevelChip(level, selectedLevel, warningCount, errorCount, fullLevelNames, onSelectLevel)
-    }
-  }
-  Row(
-    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    if (fullLevelNames) {
-      FlowRow(
-        modifier = Modifier.weight(1f),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        content = { chips() },
-      )
-    } else {
-      Row(
-        Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-      ) {
-        chips()
-      }
-    }
-    if (showFollow) {
-      FollowChip(follow, canFollow, onFollowChange, Modifier.padding(start = 8.dp))
-    }
-  }
-}
-
-@Composable
-private fun LogLevelChip(
-  level: LogLevel,
-  selectedLevel: LogLevel,
-  warningCount: Int,
-  errorCount: Int,
-  fullLevelNames: Boolean,
-  onSelectLevel: (LogLevel) -> Unit,
-) {
-  val count =
-    when (level) {
-      LogLevel.WARN -> warningCount
-      LogLevel.ERROR -> errorCount
-      else -> null
-    }
-  val label = if (fullLevelNames) level.accessibilityName else level.shortLabel
-  FilterChip(
-    selected = selectedLevel == level,
-    onClick = { onSelectLevel(level) },
-    label = {
-      Text(
-        if (count == null) label else "$label ${cappedCount(count)}",
-        maxLines = 1,
-        softWrap = false,
-        color =
-          if (level == LogLevel.WARN || level == LogLevel.ERROR) levelColor(level)
-          else Color.Unspecified,
-      )
-    },
-    modifier =
-      Modifier.testTag("level_${level.name}").semantics {
-        contentDescription =
-          "Filter ${level.accessibilityName} and above" +
-            if (count == null) ""
-            else
-              ", ${cappedCount(count)} ${level.accessibilityName.lowercase()} ${if (count == 1) "entry" else "entries"}"
-      },
-  )
-}
-
-@Composable
-private fun FollowChip(
-  follow: Boolean,
-  canFollow: Boolean,
-  onFollowChange: (Boolean) -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  FilterChip(
-    selected = follow,
-    onClick = { onFollowChange(!follow) },
-    enabled = canFollow,
-    label = { Text("Follow") },
-    leadingIcon = { Icon(Icons.Default.VerticalAlignBottom, contentDescription = null) },
-    modifier =
-      modifier.testTag("follow_logs").semantics {
-        contentDescription = "Follow new logs and scroll to the newest entry"
-        stateDescription =
-          if (!canFollow) "Unavailable for this session or log source"
-          else if (follow) "On" else "Off"
-      },
-  )
-}
-
-@Composable
-private fun LogEmptyState(noEntries: Boolean) {
-  Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-    Text(if (noEntries) "No log entries captured yet." else "No entries match this filter.")
-  }
-}
-
-@Composable
-internal fun LogViewerPreviewTheme(content: @Composable () -> Unit) {
-  MaterialTheme(
-    colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme(),
-  ) {
-    Surface(color = MaterialTheme.colorScheme.background) { content() }
-  }
-}
-
-@PreviewLightDark
-@Composable
-private fun LogViewerTopBarPreview() {
-  LogViewerPreviewTheme {
-    Box(Modifier.width(420.dp)) {
-      LogViewerTopBar(
-        showActions = true,
-        canClear = true,
-        canRefresh = true,
-        onBack = {},
-        onRefresh = {},
-        onShare = {},
-        onClear = {},
-      )
-    }
-  }
-}
-
-@PreviewLightDark
-@Composable
-private fun LogViewerTabsPreview() {
-  LogViewerPreviewTheme {
-    Box(Modifier.width(420.dp)) { LogViewerTabs(selectedTab = 0, onSelectTab = {}) }
-  }
-}
-
-@PreviewLightDark
-@Composable
-private fun SessionSelectorPreview() {
-  LogViewerPreviewTheme {
-    SessionSelector(
-      sessions = listOf(LogSession("current", 1_700_000_000_000L, true)),
-      selectedSessionId = "current",
-      onSelectSession = {},
-    )
-  }
-}
-
-@PreviewLightDark
-@Composable
-private fun LogSearchFieldPreview() {
-  LogViewerPreviewTheme {
-    Box(Modifier.width(420.dp)) { LogSearchField(query = "network", onQueryChange = {}) }
-  }
-}
-
-@PreviewLightDark
-@Composable
-private fun LogFilterRowPreview() {
-  LogViewerPreviewTheme {
-    Box(Modifier.width(420.dp)) {
-      LogFilterRow(
-        selectedLevel = LogLevel.WARN,
-        warningCount = 12,
-        errorCount = 3,
-        follow = true,
-        canFollow = true,
-        onSelectLevel = {},
-        onFollowChange = {},
-      )
-    }
-  }
-}
-
-@PreviewLightDark
-@Composable
-private fun NoEntriesPreview() {
-  LogViewerPreviewTheme {
-    Box(Modifier.width(420.dp).height(180.dp)) { LogEmptyState(noEntries = true) }
-  }
-}
-
-@PreviewLightDark
-@Composable
-private fun NoMatchingEntriesPreview() {
-  LogViewerPreviewTheme {
-    Box(Modifier.width(420.dp).height(180.dp)) { LogEmptyState(noEntries = false) }
-  }
-}
-
-internal suspend fun prepareLogExport(context: Context, entries: List<LogEntry>): LogExport =
-  withContext(Dispatchers.IO) {
-    val text = formatLogEntries(entries)
-    val file =
-      exportFile(context, "logs-${System.currentTimeMillis()}.txt") {
-        it.write(text.toByteArray(Charsets.UTF_8))
-      }
-    LogExport(
-      file,
-      FileProvider.getUriForFile(
-        context,
-        "${context.packageName}.pnvlogviewer.fileprovider",
-        file,
-      ),
-    )
-  }
-
-internal fun shareLogs(context: Context, text: String) {
-  val file =
-    exportFile(context, "logs-${System.currentTimeMillis()}.txt") { it.write(text.toByteArray()) }
-  launchShare(context, file, "text/plain", "logs", "Share logs")
-}
-
-/**
- * Writes an export into the FileProvider's cache folder, dropping exports older than a day. The
- * same folder serves logs, exit traces and exit details.
- */
-internal fun exportFile(context: Context, name: String, write: (OutputStream) -> Unit): File {
-  val directory = File(context.cacheDir, "pnv-logviewer-exports")
-  check(directory.isDirectory || directory.mkdirs() || directory.isDirectory) {
-    "Could not prepare export"
-  }
-  val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
-  directory.listFiles()?.filter { it.lastModified() < cutoff }?.forEach(File::delete)
-  val file =
-    File.createTempFile(
-      name.substringBeforeLast('.') + "-",
-      "." + name.substringAfterLast('.'),
-      directory,
-    )
-  try {
-    file.outputStream().use(write)
-    return file
-  } catch (failure: Throwable) {
-    file.delete()
-    throw failure
-  }
-}
-
-internal fun launchShare(
-  context: Context,
-  file: File,
-  mimeType: String,
-  label: String,
-  chooserTitle: String,
-) {
-  val uri =
-    FileProvider.getUriForFile(context, "${context.packageName}.pnvlogviewer.fileprovider", file)
-  val intent =
-    Intent(Intent.ACTION_SEND).apply {
-      type = mimeType
-      putExtra(Intent.EXTRA_STREAM, uri)
-      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-      clipData = ClipData.newRawUri(label, uri)
-    }
-  context.startActivity(Intent.createChooser(intent, chooserTitle))
-}
-
-/** A tombstone is binary protobuf, so it goes out as a file to read on a computer. */
-internal suspend fun shareExitTrace(
-  context: Context,
-  history: ProcessExitHistory,
-  exit: ProcessExit,
-) {
-  val tombstone = exit.traceKind == TraceKind.Tombstone
-  val file =
-    withContext(Dispatchers.IO) {
-      val trace = checkNotNull(history.openTrace(exit)) { "Android no longer keeps this trace" }
-      trace.use { input ->
-        exportFile(
-          context,
-          exit.exportFileName(
-            if (tombstone) "tombstone" else "anr",
-            if (tombstone) "pb" else "txt",
-          ),
-        ) {
-          input.copyTo(it)
-        }
-      }
-    }
-  currentCoroutineContext().ensureActive()
-  launchShare(
-    context,
-    file,
-    if (tombstone) "application/octet-stream" else "text/plain",
-    "trace",
-    "Share trace",
-  )
-}
-
-internal suspend fun shareExitDetails(
-  context: Context,
-  history: ProcessExitHistory,
-  exit: ProcessExit,
-  sessionLogsSource: LogSource? = null,
-) {
-  val file =
-    withContext(Dispatchers.IO) {
-      // An ANR dump is text and reads well after the fields; a tombstone stays a separate file.
-      val trace =
-        if (exit.traceKind == TraceKind.AnrDump) {
-          history.openTrace(exit)?.use { it.readBytes().decodeToString() }
-        } else {
-          null
-        }
-      val logs = sessionLogsSource?.let { source ->
-        val sessionId = checkNotNull(exit.sessionId) { "This exit has no linked log session" }
-        formatLogEntries(source.entries(sessionId)).ifEmpty { "No retained log entries." }
-      }
-      exportFile(context, exit.exportFileName("exit", "txt")) {
-        it.write(exit.detailsText(trace, logs).toByteArray())
-      }
-    }
-  currentCoroutineContext().ensureActive()
-  launchShare(context, file, "text/plain", "exit", "Share exit details")
-}
-
-private val ProcessExit.key: String
-  get() = "$timestampMillis:$pid"

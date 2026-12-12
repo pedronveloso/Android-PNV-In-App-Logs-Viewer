@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Toolbar and tabs -->
+  <string name="pnv_logs">Logs</string>
+  <string name="pnv_status">Status</string>
+  <string name="pnv_go_back">Go back</string>
+  <string name="pnv_refresh_logs">Refresh logs</string>
+  <string name="pnv_share_visible_logs">Share visible logs</string>
+  <string name="pnv_clear_logs">Clear logs in selected session</string>
+  <string name="pnv_show_logs">Show logs</string>
+  <string name="pnv_show_status">Show capture status</string>
+  <plurals name="pnv_show_status_with_exits">
+    <item quantity="one">Show capture status, %1$d exit to review</item>
+    <item quantity="other">Show capture status, %1$d exits to review</item>
+  </plurals>
+  <string name="pnv_share_logs_chooser">Share logs</string>
+  <string name="pnv_share_trace_chooser">Share trace</string>
+  <string name="pnv_share_exit_chooser">Share exit details</string>
+
+  <!-- Session selector -->
+  <string name="pnv_select_session">Select log session</string>
+  <string name="pnv_select_session_current">Select log session, current session</string>
+  <string name="pnv_select_session_previous">Select log session, previous session from %1$s</string>
+  <string name="pnv_session_button_current">Current session ▾</string>
+  <string name="pnv_session_button_previous">Previous session: %1$s ▾</string>
+  <string name="pnv_select_current_session">Select current session</string>
+  <string name="pnv_select_session_from">Select session from %1$s</string>
+  <string name="pnv_current_session">Current session</string>
+  <string name="pnv_session_date">Session: %1$s</string>
+
+  <!-- Filtering -->
+  <string name="pnv_filter_label">Filter by tag or message</string>
+  <string name="pnv_clear">Clear</string>
+  <string name="pnv_clear_filter_text">Clear filter text</string>
+  <string name="pnv_level_verbose">Verbose</string>
+  <string name="pnv_level_debug">Debug</string>
+  <string name="pnv_level_info">Info</string>
+  <string name="pnv_level_warning">Warning</string>
+  <string name="pnv_level_error">Error</string>
+  <string name="pnv_level_assert">Assert</string>
+  <!-- %1$s: level name, for example "Warning" -->
+  <string name="pnv_filter_level">Filter %1$s and above</string>
+  <!-- %1$s: level name, %2$s: capped count such as "99+", %3$s: lowercase level name -->
+  <plurals name="pnv_filter_level_with_count">
+    <item quantity="one">Filter %1$s and above, %2$s %3$s entry</item>
+    <item quantity="other">Filter %1$s and above, %2$s %3$s entries</item>
+  </plurals>
+  <string name="pnv_follow">Follow</string>
+  <string name="pnv_follow_description">Follow new logs and scroll to the newest entry</string>
+  <string name="pnv_follow_unavailable">Unavailable for this session or log source</string>
+  <string name="pnv_state_on">On</string>
+  <string name="pnv_state_off">Off</string>
+  <plurals name="pnv_entries_count">
+    <item quantity="one">%1$d of %2$d entry</item>
+    <item quantity="other">%1$d of %2$d entries</item>
+  </plurals>
+  <string name="pnv_no_entries">No log entries captured yet.</string>
+  <string name="pnv_no_matching_entries">No entries match this filter.</string>
+
+  <!-- Log rows and details -->
+  <string name="pnv_show_log_details">Show log details</string>
+  <string name="pnv_has_exception_details">Has exception details</string>
+  <string name="pnv_no_tag">(no tag)</string>
+  <string name="pnv_select_log_entry">Select a log entry</string>
+  <string name="pnv_log_details">Log details</string>
+  <string name="pnv_since_previous_entry">Since previous visible entry: %1$s</string>
+  <string name="pnv_entry_hidden_by_filters">Selected entry is hidden by filters.</string>
+  <string name="pnv_filter_like_this">Filter logs like this</string>
+  <string name="pnv_wrap_long_lines">Wrap long lines</string>
+  <string name="pnv_throwable">Throwable</string>
+  <string name="pnv_level_and_time">%1$s · %2$s</string>
+  <!-- Elapsed time since the previous entry; keep the leading plus sign -->
+  <string name="pnv_elapsed_ms">+%1$d ms</string>
+  <string name="pnv_elapsed_seconds">+%1$ds</string>
+  <string name="pnv_elapsed_minutes">+%1$dm</string>
+  <string name="pnv_elapsed_hours">+%1$dh</string>
+  <string name="pnv_elapsed_days">+%1$dd</string>
+
+  <!-- Errors and dialogs -->
+  <string name="pnv_error_export">Could not export logs</string>
+  <string name="pnv_error_load">Could not load logs</string>
+  <string name="pnv_error_clear">Could not clear logs</string>
+  <string name="pnv_error_share_details">Could not share the details</string>
+  <string name="pnv_error_share_trace">Could not share the trace</string>
+  <string name="pnv_error_trace_unavailable">Android no longer keeps this trace</string>
+  <string name="pnv_error_no_linked_session">This exit has no linked log session</string>
+  <string name="pnv_include_logs_title">Include session logs?</string>
+  <string name="pnv_include_logs_message">Add this session\'s logs to the shared details?</string>
+  <string name="pnv_include_logs">Include logs</string>
+  <string name="pnv_details_only">Details only</string>
+  <string name="pnv_no_retained_logs">No retained log entries.</string>
+
+  <!-- Status tab -->
+  <string name="pnv_source_none">No log source</string>
+  <string name="pnv_source_library">Library capture</string>
+  <string name="pnv_source_app">App-provided source</string>
+  <string name="pnv_last_disk_write">Last disk write: %1$s</string>
+  <string name="pnv_previous_exits">Previous exits</string>
+  <string name="pnv_exit_history_unavailable">Exit history unavailable</string>
+  <string name="pnv_exit_history_unavailable_detail">Android records why the app stopped from Android 11 (API 30).</string>
+  <string name="pnv_reading_exit_history">Reading exit history…</string>
+  <string name="pnv_error_list_sessions">Could not list sessions</string>
+  <string name="pnv_error_read_logs">Could not read logs</string>
+  <string name="pnv_error_clear_logs">Could not clear logs</string>
+  <string name="pnv_error_prepare_logs">Could not prepare logs</string>
+  <string name="pnv_error_write_logs">Could not write logs</string>
+  <string name="pnv_error_prepare_export">Could not prepare export</string>
+  <string name="pnv_exit_history_failed">Could not read exit history</string>
+  <string name="pnv_no_exits">No exits recorded.</string>
+  <string name="pnv_dismiss">Dismiss</string>
+  <string name="pnv_dismiss_all">Dismiss all</string>
+  <string name="pnv_previous_exit">Previous exit</string>
+  <string name="pnv_action_needed">Action needed</string>
+  <string name="pnv_healthy">Healthy</string>
+  <string name="pnv_show_details">Show details</string>
+  <string name="pnv_exit_summary_title">%1$s • %2$s</string>
+  <string name="pnv_exit_summary_detail">%1$s %2$s</string>
+
+  <string name="pnv_status_not_installed">Capture is not installed</string>
+  <string name="pnv_status_not_installed_detail">Call capture.install() during app startup.</string>
+  <string name="pnv_status_no_source">No log source configured</string>
+  <string name="pnv_status_no_source_detail">Connect an in-memory or persistent Timber log source.</string>
+  <string name="pnv_status_memory_only">Logs live only in memory</string>
+  <string name="pnv_status_memory_only_detail">Enable persistent capture to keep logs after a crash or process restart.</string>
+  <string name="pnv_status_no_live_updates">Live updates unavailable</string>
+  <string name="pnv_status_no_live_updates_detail">Provide a change flow to enable Follow; use Refresh until then.</string>
+  <string name="pnv_status_no_redaction">Redaction is not configured</string>
+  <string name="pnv_status_no_redaction_detail">Redact sensitive values before logs are stored or shared.</string>
+  <string name="pnv_status_read_failed">Reading logs failed</string>
+  <string name="pnv_status_write_failed">Persistent writes failed</string>
+  <string name="pnv_status_write_failed_detail">%1$s. In-memory capture continues.</string>
+  <string name="pnv_status_startup_dropped">Startup logs were dropped</string>
+  <string name="pnv_status_startup_dropped_detail">The startup buffer filled before storage was ready; some earlier entries were not persisted.</string>
+  <string name="pnv_status_persistence">Crash persistence configured</string>
+  <string name="pnv_status_persistence_library">The library buffers early entries, then writes later entries to app-private storage before Timber returns.</string>
+  <string name="pnv_status_persistence_app">Persistence is declared by the host app and cannot be verified by this viewer.</string>
+  <string name="pnv_status_live_updates">Live updates available</string>
+  <string name="pnv_status_live_updates_detail">Follow can track new entries while this screen is open.</string>
+
+  <!-- Process exits -->
+  <string name="pnv_exit_memory_limit">Memory limit</string>
+  <string name="pnv_exit_memory_limit_detail">Android\'s memory limiter stopped the app for using more RAM than its per-app limit allows.</string>
+  <string name="pnv_exit_low_memory">Low memory</string>
+  <string name="pnv_exit_low_memory_detail">The device ran short of RAM and the system reclaimed the app.</string>
+  <string name="pnv_exit_crash">Crash</string>
+  <string name="pnv_exit_crash_detail">An uncaught Java or Kotlin exception ended the app.</string>
+  <string name="pnv_exit_native_crash">Native crash</string>
+  <string name="pnv_exit_native_crash_detail">Native code crashed the process.</string>
+  <string name="pnv_exit_anr">ANR</string>
+  <string name="pnv_exit_anr_detail">The app stopped responding and the system closed it.</string>
+  <string name="pnv_exit_self">Exited itself</string>
+  <string name="pnv_exit_self_detail">The app ended its own process.</string>
+  <string name="pnv_exit_signaled">Signaled</string>
+  <string name="pnv_exit_signaled_detail">The process got a signal from the system that ended it.</string>
+  <string name="pnv_exit_start_failed">Start failed</string>
+  <string name="pnv_exit_start_failed_detail">The process failed while starting up.</string>
+  <string name="pnv_exit_permission_changed">Permission changed</string>
+  <string name="pnv_exit_permission_changed_detail">A permission was revoked, which restarts the app.</string>
+  <string name="pnv_exit_excessive_resources">Excessive resource use</string>
+  <string name="pnv_exit_excessive_resources_detail">The system stopped the app for using too much CPU or other resources.</string>
+  <string name="pnv_exit_user_stopped">User stopped</string>
+  <string name="pnv_exit_user_stopped_detail">Someone stopped the app, from Recents, Force stop or adb.</string>
+  <string name="pnv_exit_user_profile_stopped">User profile stopped</string>
+  <string name="pnv_exit_user_profile_stopped_detail">The user profile the app ran in was stopped.</string>
+  <string name="pnv_exit_dependency_died">Dependency died</string>
+  <string name="pnv_exit_dependency_died_detail">A process the app depended on died, so it went too.</string>
+  <string name="pnv_exit_frozen">Frozen</string>
+  <string name="pnv_exit_frozen_detail">The app was stopped while frozen in the background.</string>
+  <string name="pnv_exit_package_state_changed">Package state changed</string>
+  <string name="pnv_exit_package_state_changed_detail">The app or one of its components was disabled.</string>
+  <string name="pnv_exit_app_updated">App updated</string>
+  <string name="pnv_exit_app_updated_detail">The app was updated or reinstalled.</string>
+  <string name="pnv_exit_other">Other</string>
+  <string name="pnv_exit_other_detail">The system gave a reason outside the standard ones.</string>
+  <string name="pnv_exit_unknown">Unknown</string>
+  <string name="pnv_exit_unknown_detail">Android didn\'t record why the app stopped.</string>
+
+  <string name="pnv_where_foreground">It was on screen.</string>
+  <string name="pnv_where_foreground_service">It was running a foreground service.</string>
+  <string name="pnv_where_visible">It was visible.</string>
+  <string name="pnv_where_perceptible">It was in the background but noticeable, like playing audio.</string>
+  <string name="pnv_where_background">It was in the background.</string>
+
+  <string name="pnv_status_signal">Signal %1$d</string>
+  <string name="pnv_status_signal_named">Signal %1$d (%2$s)</string>
+  <string name="pnv_status_exit_code">Exit code %1$d</string>
+  <string name="pnv_status_code">Status %1$d</string>
+
+  <string name="pnv_trace_anr_dump">ANR thread dump</string>
+  <string name="pnv_trace_tombstone">Native crash tombstone (protobuf)</string>
+  <string name="pnv_trace_none">None kept</string>
+
+  <string name="pnv_anr_no_focused_window">No focused window</string>
+  <string name="pnv_anr_input_dispatch">Input dispatch</string>
+  <string name="pnv_anr_broadcast">Broadcast</string>
+  <string name="pnv_anr_start_foreground_service">Start foreground service</string>
+  <string name="pnv_anr_execute_service">Execute service</string>
+  <string name="pnv_anr_content_provider">Content provider</string>
+  <string name="pnv_anr_app_triggered">App triggered</string>
+  <string name="pnv_anr_short_foreground_service">Short foreground service timeout</string>
+  <string name="pnv_anr_job_service_start">Job service start</string>
+  <string name="pnv_anr_application_start">Application start</string>
+  <string name="pnv_anr_other">Other</string>
+
+  <!-- Exit details -->
+  <string name="pnv_detail_when">When</string>
+  <string name="pnv_detail_reason">Reason</string>
+  <string name="pnv_detail_reason_value">%1$s (code %2$d)</string>
+  <string name="pnv_detail_meaning">What it means</string>
+  <string name="pnv_detail_where">Where</string>
+  <string name="pnv_detail_system_description">System description</string>
+  <string name="pnv_detail_status">Status</string>
+  <string name="pnv_detail_memory">Memory at exit</string>
+  <string name="pnv_detail_pss">PSS %1$s</string>
+  <string name="pnv_detail_rss">RSS %1$s</string>
+  <string name="pnv_detail_process">Process</string>
+  <string name="pnv_detail_process_value">%1$s (PID %2$d)</string>
+  <string name="pnv_detail_anr_type">ANR type</string>
+  <string name="pnv_detail_anr_timeout">ANR timeout</string>
+  <string name="pnv_detail_user_perceptible">User could see it</string>
+  <string name="pnv_detail_anr_id">ANR ID</string>
+  <string name="pnv_detail_log_session">Log session</string>
+  <string name="pnv_detail_app_note">App note</string>
+  <string name="pnv_detail_app_state">App state</string>
+  <string name="pnv_detail_trace">Trace</string>
+  <string name="pnv_yes">Yes</string>
+  <string name="pnv_no">No</string>
+  <string name="pnv_timeout_seconds">%1$d s</string>
+  <string name="pnv_timeout_ms">%1$d ms</string>
+  <string name="pnv_exit_text_title">Process exit</string>
+  <string name="pnv_exit_text_trace">Trace</string>
+  <string name="pnv_exit_text_logs">Session logs</string>
+  <string name="pnv_label_value">%1$s: %2$s</string>
+  <string name="pnv_time_just_now">just now</string>
+  <string name="pnv_time_minutes_ago">%1$d min ago</string>
+  <string name="pnv_time_hours_ago">%1$d h ago</string>
+  <plurals name="pnv_time_days_ago">
+    <item quantity="one">%1$d day ago</item>
+    <item quantity="other">%1$d days ago</item>
+  </plurals>
+  <string name="pnv_time_when_relative">%1$s • %2$s</string>
+  <string name="pnv_open_session_logs">Open this session\'s logs</string>
+  <string name="pnv_session_logs_gone">This session\'s logs are no longer kept.</string>
+  <string name="pnv_share_trace">Share trace</string>
+  <string name="pnv_share_details">Share details</string>
+</resources>

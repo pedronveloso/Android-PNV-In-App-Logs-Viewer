@@ -21,10 +21,28 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 /**
+ * How often persisted log entries are forced to storage with `fsync`. Every entry is always handed
+ * to the operating system before Timber returns, so entries survive the app process crashing or
+ * being killed under any policy. Forcing them to storage only matters if the device loses power or
+ * the kernel crashes, and costs milliseconds per call on many devices.
+ */
+public enum class JournalSyncPolicy {
+  /** Force every entry to storage. Safest and slowest. */
+  EVERY_ENTRY,
+  /**
+   * Force entries at Error priority and above, which are the ones most likely to precede a crash.
+   */
+  ERRORS,
+  /** Never force entries to storage; rely on the operating system to flush them. */
+  NEVER,
+}
+
+/**
  * Opt-in Timber capture, made with [Builder]. Call [install] once from the host Application. With
  * persistence enabled, construction starts one background journal initialization, even before
- * [install]. Startup emissions are buffered until disk storage is ready. Later emissions are synced
- * before Timber returns, which can slow logging on the calling thread.
+ * [install]. Startup emissions are buffered until disk storage is ready. Later emissions are
+ * written to disk before Timber returns, which adds some latency on the calling thread; see
+ * [JournalSyncPolicy] for how often the data is also forced to storage.
  */
 public class TimberLogCapture
 internal constructor(
@@ -120,6 +138,7 @@ internal constructor(
     private var configureProcessExits: ProcessExitHistory.Builder.() -> Unit = {}
     private var linkExitsToSessions = true
     private var viewerOptions = LogViewerOptions.Default
+    private var journalSync = JournalSyncPolicy.ERRORS
 
     /** How many entries the current session keeps in memory. */
     public fun capacity(capacity: Int): Builder = apply {
@@ -131,6 +150,12 @@ internal constructor(
     public fun persistAcrossCrashes(enabled: Boolean): Builder = apply {
       persistAcrossCrashes = enabled
     }
+
+    /**
+     * When persisted entries are also forced to storage. Defaults to [JournalSyncPolicy.ERRORS].
+     * Has no effect unless [persistAcrossCrashes] is on.
+     */
+    public fun journalSync(policy: JournalSyncPolicy): Builder = apply { journalSync = policy }
 
     /**
      * Applied to captured messages, tags and exception traces before storage, and to exit
@@ -192,7 +217,7 @@ internal constructor(
           MAX_PENDING_BYTES,
           redactionOption = redactionOption,
         ) { appContext, id ->
-          DiskJournal(appContext, id)
+          DiskJournal(appContext, id, journalSync)
         }
         .also { capture ->
           capture.viewerOptions = viewerOptions
@@ -289,7 +314,9 @@ internal constructor(
         }
           .getOrElse {
             mutableHealth.value =
-              mutableHealth.value.copy(readError = it.message ?: "Could not list sessions")
+              mutableHealth.value.copy(
+                readError = it.message ?: appContext.getString(R.string.pnv_error_list_sessions),
+              )
             emptyList()
           }
         listOf(current) + diskSessions.filterNot { it.id == sessionId }
@@ -306,7 +333,9 @@ internal constructor(
         }
           .getOrElse {
             mutableHealth.value =
-              mutableHealth.value.copy(readError = it.message ?: "Could not read logs")
+              mutableHealth.value.copy(
+                readError = it.message ?: appContext.getString(R.string.pnv_error_read_logs),
+              )
             emptyList()
           }
         if (sessionId != this@TimberLogCapture.sessionId) diskEntries
@@ -323,7 +352,9 @@ internal constructor(
         runCatching { journal?.clear(sessionId) }
           .onFailure {
             mutableHealth.value =
-              mutableHealth.value.copy(writeError = it.message ?: "Could not clear logs")
+              mutableHealth.value.copy(
+                writeError = it.message ?: appContext.getString(R.string.pnv_error_clear_logs),
+              )
           }
         revision.value += 1
       }
@@ -339,7 +370,9 @@ internal constructor(
           pending.clear()
           pendingBytes = 0
           mutableHealth.value =
-            mutableHealth.value.copy(writeError = failure.message ?: "Could not prepare logs")
+            mutableHealth.value.copy(
+              writeError = failure.message ?: appContext.getString(R.string.pnv_error_prepare_logs),
+            )
           initialization.complete(Unit)
         }
         return
@@ -363,7 +396,9 @@ internal constructor(
           pendingBytes = 0
           diskWritable = false
           mutableHealth.value =
-            mutableHealth.value.copy(writeError = failure.message ?: "Could not write logs")
+            mutableHealth.value.copy(
+              writeError = failure.message ?: appContext.getString(R.string.pnv_error_write_logs),
+            )
           initialization.complete(Unit)
         }
         return
@@ -415,7 +450,9 @@ internal constructor(
           .onFailure {
             diskWritable = false
             mutableHealth.value =
-              mutableHealth.value.copy(writeError = it.message ?: "Could not write logs")
+              mutableHealth.value.copy(
+                writeError = it.message ?: appContext.getString(R.string.pnv_error_write_logs),
+              )
           }
       } else if (persistAcrossCrashes && !initialization.isCompleted) {
         val bytes = DiskJournal.encodedRecordSize(entry)

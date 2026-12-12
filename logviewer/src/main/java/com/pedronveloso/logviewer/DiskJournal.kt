@@ -1,8 +1,11 @@
 package com.pedronveloso.logviewer
 
 import android.content.Context
+import android.util.Log
+import java.io.Closeable
 import java.io.File
 import java.io.RandomAccessFile
+import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import java.util.zip.CRC32
@@ -18,7 +21,19 @@ internal interface Journal {
   fun clear(sessionId: String)
 }
 
-internal class DiskJournal(context: Context, private val currentId: String) : Journal {
+/**
+ * Keeps one handle to the current segment open. Each record reaches the operating system in a
+ * single write, so it survives the death of the process; [syncPolicy] only decides when the data is
+ * also forced to storage, which protects against power loss rather than crashes.
+ */
+internal class DiskJournal(
+  context: Context,
+  private val currentId: String,
+  private val syncPolicy: JournalSyncPolicy = JournalSyncPolicy.ERRORS,
+  private val sync: (RandomAccessFile) -> Unit = { it.fd.sync() },
+) : Journal, Closeable {
+  private var output: RandomAccessFile? = null
+  private var outputLength = 0L
   private val directory = File(context.noBackupFilesDir, "pnv-logviewer")
 
   init {
@@ -29,25 +44,59 @@ internal class DiskJournal(context: Context, private val currentId: String) : Jo
     prune()
   }
 
+  @Synchronized
   override fun write(entry: LogEntry) {
     val payload = encode(entry)
     check(payload.size <= MAX_RECORD_BYTES) { "Log entry exceeds the disk record limit" }
-    val current = file(currentId, 0)
-    if (current.length() + payload.size + HEADER_BYTES > SEGMENT_BYTES) {
-      file(currentId, 1).delete()
-      check(!current.exists() || current.renameTo(file(currentId, 1))) {
-        "Could not rotate log file"
+    val record = ByteBuffer.allocate(HEADER_BYTES + payload.size)
+    record.putInt(payload.size)
+    record.putInt(CRC32().apply { update(payload) }.value.toInt())
+    record.put(payload)
+    try {
+      var segment = openCurrent()
+      if (outputLength + record.capacity() > SEGMENT_BYTES) {
+        closeOutput()
+        file(currentId, 1).delete()
+        check(file(currentId, 0).renameTo(file(currentId, 1))) { "Could not rotate log file" }
+        segment = openCurrent()
       }
-    }
-    RandomAccessFile(current, "rw").use { output ->
-      output.seek(output.length())
-      output.writeInt(payload.size)
-      output.writeInt(CRC32().apply { update(payload) }.value.toInt())
-      output.write(payload)
-      output.fd.sync()
+      segment.write(record.array())
+      outputLength += record.capacity()
+      if (shouldSync(entry)) sync(segment)
+    } catch (failure: Exception) {
+      // A stale handle must not be reused; the next write reopens the file.
+      closeOutput()
+      throw failure
     }
   }
 
+  private fun shouldSync(entry: LogEntry): Boolean =
+    when (syncPolicy) {
+      JournalSyncPolicy.EVERY_ENTRY -> true
+      JournalSyncPolicy.ERRORS -> entry.priority >= Log.ERROR
+      JournalSyncPolicy.NEVER -> false
+    }
+
+  private fun openCurrent(): RandomAccessFile =
+    output
+      ?: RandomAccessFile(file(currentId, 0), "rw").also {
+        // Drop a torn tail, or new records would sit behind it where readers stop.
+        val valid = scan(it).second
+        if (valid < it.length()) it.setLength(valid)
+        it.seek(valid)
+        outputLength = valid
+        output = it
+      }
+
+  private fun closeOutput() {
+    runCatching { output?.close() }
+    output = null
+    outputLength = 0L
+  }
+
+  @Synchronized override fun close() = closeOutput()
+
+  @Synchronized
   override fun read(sessionId: String): List<LogEntry> =
     if (VALID_ID.matches(sessionId))
       listOf(file(sessionId, 1), file(sessionId, 0)).flatMap { readFile(it, sessionId) }
@@ -66,8 +115,10 @@ internal class DiskJournal(context: Context, private val currentId: String) : Jo
     }
   }
 
+  @Synchronized
   override fun clear(sessionId: String) {
     require(VALID_ID.matches(sessionId)) { "Invalid session ID" }
+    if (sessionId == currentId) closeOutput()
     listOf(file(sessionId, 0), file(sessionId, 1)).forEach {
       check(!it.exists() || it.delete()) { "Could not delete log file" }
     }
@@ -81,20 +132,29 @@ internal class DiskJournal(context: Context, private val currentId: String) : Jo
 
   private fun readFile(file: File, sessionId: String): List<LogEntry> {
     if (!file.isFile) return emptyList()
+    return RandomAccessFile(file, "r").use { scan(it, sessionId).first }
+  }
+
+  /** Reads records from the start; returns them and the length of the valid prefix. */
+  private fun scan(
+    input: RandomAccessFile,
+    sessionId: String = currentId,
+  ): Pair<List<LogEntry>, Long> {
     val entries = ArrayList<LogEntry>()
-    RandomAccessFile(file, "r").use { input ->
-      while (input.filePointer + HEADER_BYTES <= input.length()) {
-        val size = input.readInt()
-        val checksum = input.readInt()
-        if (size !in 1..MAX_RECORD_BYTES || input.filePointer + size > input.length()) break
-        val payload = ByteArray(size)
-        input.readFully(payload)
-        if (CRC32().apply { update(payload) }.value.toInt() != checksum) break
-        val decoded = runCatching { decode(payload, sessionId) }.getOrNull() ?: break
-        entries.add(decoded)
-      }
+    var valid = 0L
+    input.seek(0)
+    while (input.filePointer + HEADER_BYTES <= input.length()) {
+      val size = input.readInt()
+      val checksum = input.readInt()
+      if (size !in 1..MAX_RECORD_BYTES || input.filePointer + size > input.length()) break
+      val payload = ByteArray(size)
+      input.readFully(payload)
+      if (CRC32().apply { update(payload) }.value.toInt() != checksum) break
+      val decoded = runCatching { decode(payload, sessionId) }.getOrNull() ?: break
+      entries.add(decoded)
+      valid = input.filePointer
     }
-    return entries
+    return entries to valid
   }
 
   private fun decode(payload: ByteArray, sessionId: String): LogEntry {
