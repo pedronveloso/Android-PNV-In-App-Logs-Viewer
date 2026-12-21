@@ -14,7 +14,7 @@ only to the debug variant:
 
 ```kotlin
 dependencies {
-    debugImplementation("io.github.pedronveloso:logviewer:0.15.0")
+    debugImplementation("io.github.pedronveloso:logviewer:0.16.0")
 }
 ```
 
@@ -238,14 +238,20 @@ The viewer uses the host's `MaterialTheme`; it does not depend on Lazulite or Al
 
 ## Toolbar actions
 
-Configure the built-in log Share and Clear buttons with `LogViewerOptions.Builder`. Both default
-to visible; Clear is also hidden for read-only sources. An optional custom export button receives
-`LogExport`, containing the actual temporary `File`, a FileProvider content `uri`, and `mimeType`:
+The built-in Share, Save, and Clear buttons default to visible. Save opens Android's Save As
+picker so users can choose a filename and folder for the text export. It needs no storage permission
+and appears in hosts that provide an AndroidX activity result registry, such as a
+`ComponentActivity`. A confirmed save continues if the viewer closes. Clear is hidden for
+read-only sources.
+
+Use `LogViewerOptions.Builder` to hide individual buttons or add a custom export button that
+receives a `LogExport` with a temporary `File`, a FileProvider content `uri`, and `mimeType`.
 
 ```kotlin
 val options = remember {
   LogViewerOptions.Builder()
     .showShareButton(false)
+    .showSaveButton(false)
     .showClearButton(false)
     .exportAction(
       contentDescription = "Send logs to support",
@@ -261,18 +267,19 @@ val options = remember {
 LogViewer(source = capture, onBack = onBack, options = options)
 ```
 
-The viewer creates the UTF-8 file off the UI thread, using exactly the selected session's visible
-entries after search and level filters, including separate exception traces. No extra redaction is
-applied to caller-provided sources. The callback runs on the UI coroutine and can suspend; repeated
-export taps are disabled until it completes, exceptions appear in the viewer, and leaving the viewer
-cancels the operation. Copy the file for durable work: it lives in private cache storage and exports
-older than a day are deleted on a later export. When sending `uri` to another app, set
+Share, Save, and custom export all use the selected session's entries after search and level
+filters, including separate exception traces. The viewer writes UTF-8 files off the UI thread and
+exports caller-provided log content as supplied.
+
+The custom callback runs on the UI coroutine and can suspend. Export buttons are disabled until
+it completes, exceptions appear in the viewer, and leaving the viewer cancels the operation.
+Copy the callback's file for durable work. It lives in private cache storage, and exports older
+than a day are deleted on a later export. When sending `uri` to another app, set
 `FLAG_GRANT_READ_URI_PERMISSION` and include it in `ClipData` and `EXTRA_STREAM`.
 
 You can also set defaults on `TimberLogCapture.Builder(context).viewerOptions(options).build()`;
 `LogViewer` uses them automatically for that capture. An explicit `options` argument overrides
-them and also works with any external `LogSource`. The custom button appears beside Share and Clear
-on the Logs tab. These options control log toolbar actions; Status diagnostic sharing is separate.
+them and also works with any external `LogSource`. These options control the toolbar on the Logs tab.
 
 The debug sample detects [LocalSend](https://localsend.org/) on each resume, loads its icon from
 Android, and offers **Send logs with LocalSend** only when its text-file share activity is available.

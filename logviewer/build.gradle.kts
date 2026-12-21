@@ -10,7 +10,7 @@ plugins {
 
 group = "io.github.pedronveloso"
 
-version = "0.15.0"
+version = "0.16.0"
 
 kotlin { explicitApi() }
 

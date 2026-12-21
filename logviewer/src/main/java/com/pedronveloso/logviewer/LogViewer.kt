@@ -1,5 +1,8 @@
 package com.pedronveloso.logviewer
 
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,6 +18,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
@@ -94,6 +99,40 @@ public fun LogViewer(
   var refresh by remember { mutableIntStateOf(0) }
   var error by remember { mutableStateOf<String?>(null) }
   var exporting by remember { mutableStateOf(false) }
+  // The picker can outlive the activity. Save the cache filename instead of the log contents.
+  var pendingSave by rememberSaveable { mutableStateOf<String?>(null) }
+  var saving by remember { mutableStateOf(false) }
+  val saveFeedback = remember { SnackbarHostState() }
+  fun showSaveFeedback(message: Int) {
+    scope.launch {
+      saveFeedback.currentSnackbarData?.dismiss()
+      saveFeedback.showSnackbar(resources.getString(message))
+    }
+  }
+  val saveLauncher =
+    if (LocalActivityResultRegistryOwner.current != null) {
+      val contract = remember { ActivityResultContracts.CreateDocument(LOG_EXPORT_MIME_TYPE) }
+      rememberLauncherForActivityResult(contract) { destination ->
+        val fileName = pendingSave ?: return@rememberLauncherForActivityResult
+        val completion = completeLogSave(context, fileName, destination)
+        pendingSave = null
+        saving = true
+        scope.launch {
+          try {
+            completion.await()
+            if (destination != null) showSaveFeedback(R.string.pnv_save_complete)
+          } catch (cancelled: CancellationException) {
+            throw cancelled
+          } catch (_: Exception) {
+            showSaveFeedback(R.string.pnv_error_save)
+          } finally {
+            saving = false
+          }
+        }
+      }
+    } else {
+      null
+    }
   // A key rather than the exit, so the open sheet survives rotation without serializing it.
   var selectedExitKey by rememberSaveable(processExits) { mutableStateOf<String?>(null) }
   val selectedExit =
@@ -119,23 +158,46 @@ public fun LogViewer(
   val listState = rememberLazyListState()
   val isDragged by listState.interactionSource.collectIsDraggedAsState()
   val filtered = remember(allEntries, filter) { allEntries.filter { it.matches(filter) } }
-  fun exportLogs(onExport: suspend (LogExport) -> Unit) {
-    if (exporting) return
+  fun runLogExport(
+    onFailure: (Exception) -> Unit = {
+      error = it.message ?: resources.getString(R.string.pnv_error_export)
+    },
+    export: suspend (List<LogEntry>) -> Unit,
+  ) {
+    if (exporting || pendingSave != null || saving) return
     exporting = true
     val snapshot = filtered.toList()
     scope.launch {
       try {
-        onExport(prepareLogExport(context, snapshot))
+        export(snapshot)
         error = null
       } catch (cancelled: CancellationException) {
         throw cancelled
       } catch (failure: Exception) {
-        error = failure.message ?: resources.getString(R.string.pnv_error_export)
+        onFailure(failure)
       } finally {
         exporting = false
       }
     }
   }
+  val saveLogs: (() -> Unit)? =
+    if (saveLauncher != null && options.showSaveButton) {
+      {
+        runLogExport(onFailure = { showSaveFeedback(R.string.pnv_error_save) }) { snapshot ->
+          val file = prepareLogExportFile(context, snapshot)
+          pendingSave = file.name
+          try {
+            saveLauncher.launch(logExportName())
+          } catch (failure: Exception) {
+            pendingSave = null
+            completeLogSave(context, file.name, null).await()
+            throw failure
+          }
+        }
+      }
+    } else {
+      null
+    }
   val warningCount =
     remember(allEntries) { allEntries.count { it.priority == LogLevel.WARN.priority } }
   val errorCount =
@@ -206,23 +268,30 @@ public fun LogViewer(
       }
     }
     Scaffold(
+      snackbarHost = { SnackbarHost(saveFeedback) },
       topBar = {
         LogViewerTopBar(
           showActions = tab == 0,
           canClear = options.showClearButton && capabilities.canClear && selectedSession != null,
           showShare = options.showShareButton,
           exportAction = options.exportAction,
-          exporting = exporting,
-          onCustomExport = { options.exportAction?.let { exportLogs(it.onExport) } },
+          exporting = exporting || pendingSave != null || saving,
+          onCustomExport = {
+            options.exportAction?.let { action ->
+              runLogExport { action.onExport(prepareLogExport(context, it)) }
+            }
+          },
+          onSave = saveLogs,
           onBack = onBack,
           canRefresh = !liveUpdates,
           onRefresh = { refresh++ },
           onShare = {
-            exportLogs {
+            runLogExport { snapshot ->
+              val export = prepareLogExport(context, snapshot)
               launchShare(
                 context,
-                it.file,
-                it.mimeType,
+                export.file,
+                export.mimeType,
                 "logs",
                 resources.getString(R.string.pnv_share_logs_chooser),
               )

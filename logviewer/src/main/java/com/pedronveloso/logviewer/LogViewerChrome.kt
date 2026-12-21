@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VerticalAlignBottom
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -112,6 +113,7 @@ internal fun LogViewerTopBar(
   onShare: () -> Unit,
   onClear: () -> Unit,
   showShare: Boolean = true,
+  onSave: (() -> Unit)? = null,
   exportAction: ExportAction? = null,
   exporting: Boolean = false,
   onCustomExport: () -> Unit = {},
@@ -122,11 +124,12 @@ internal fun LogViewerTopBar(
   val goBack = stringResource(R.string.pnv_go_back)
   val refreshLogs = stringResource(R.string.pnv_refresh_logs)
   val shareLogs = stringResource(R.string.pnv_share_visible_logs)
+  val saveLogs = stringResource(R.string.pnv_save_visible_logs)
   val clearLogs = stringResource(R.string.pnv_clear_logs)
   TopAppBar(
     title = {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.pnv_logs))
+        Text(stringResource(R.string.pnv_logs), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (selectedTab != null) {
           LogViewerTabs(
             selectedTab,
@@ -163,6 +166,15 @@ internal fun LogViewerTopBar(
             modifier = Modifier.semantics { contentDescription = shareLogs },
           ) {
             Icon(Icons.Default.Share, contentDescription = null)
+          }
+        }
+        if (onSave != null) {
+          IconButton(
+            onClick = onSave,
+            enabled = !exporting,
+            modifier = Modifier.semantics { contentDescription = saveLogs },
+          ) {
+            Icon(Icons.Default.Save, contentDescription = null)
           }
         }
         if (exportAction != null) {
@@ -474,6 +486,7 @@ private fun LogViewerTopBarPreview() {
         onBack = {},
         onRefresh = {},
         onShare = {},
+        onSave = {},
         onClear = {},
       )
     }

@@ -6,6 +6,9 @@
   <string name="pnv_go_back">Go back</string>
   <string name="pnv_refresh_logs">Refresh logs</string>
   <string name="pnv_share_visible_logs">Share visible logs</string>
+  <string name="pnv_save_visible_logs">Save visible logs</string>
+  <string name="pnv_save_complete">Logs saved</string>
+  <string name="pnv_error_save">Could not save logs</string>
   <string name="pnv_clear_logs">Clear logs in selected session</string>
   <string name="pnv_show_logs">Show logs</string>
   <string name="pnv_show_status">Show capture status</string>
