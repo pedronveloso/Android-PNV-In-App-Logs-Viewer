@@ -117,7 +117,11 @@ private fun LazyListScope.processExitItems(
     is ProcessExitState.Failed ->
       item {
         StatusCard(
-          StatusMessage(stringResource(R.string.pnv_exit_history_failed), state.message, true),
+          StatusMessage(
+            stringResource(com.pedronveloso.logviewer.core.R.string.pnv_exit_history_failed),
+            state.message,
+            true,
+          ),
         )
       }
     is ProcessExitState.Loaded -> {

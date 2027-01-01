@@ -1,78 +1,214 @@
 # In-app log viewer
 
-A Compose log viewer for Android apps that use Timber. It can capture logs itself or display logs
-from an app-provided `LogSource`. The library has no automatic initializer: adding the dependency
-alone does not plant a tree or collect logs.
+Read your Android app's [Timber](https://github.com/JakeWharton/timber) logs on the device, and let
+end users send them to you. Built with Compose and Material 3.
 
-The repository has a `:logviewer` Android library and a `:sample` app. It uses AGP 9.5.3, Kotlin
-2.5.0, Compose BOM 2026.12.00, Java 17 bytecode, and minSdk 26.
+| End-user report | Developer viewer: logs | Developer viewer: status |
+| :---: | :---: | :---: |
+| <img src="docs/images/report-light.png" alt="Send a report screen listing redacted log entries above a Send report button" width="240"> | <img src="docs/images/viewer-logs.png" alt="Developer viewer with search, severity filters and a list of log entries" width="240"> | <img src="docs/images/viewer-status.png" alt="Status tab with capture health and previous app exits" width="240"> |
 
-## Include in a host app
+## What you can do
 
-Use Maven Central (already included by default in most Android projects) and add the dependency
-only to the debug variant:
+| You want to | Use | Add with | Ships in release? |
+| --- | --- | --- | --- |
+| Browse, search and share logs while developing or testing | `logviewer` | `debugImplementation` | No |
+| Let end users review their logs and send them to you | `logviewer-report` | `implementation` | Yes |
+| Only capture, persist and redact logs, or build your own UI | `logviewer-core` | `implementation` | Yes |
+
+- **Both screens together** is a common setup: the report screen in every build, the developer viewer
+  in debug builds only.
+- **Already have a log store?** Both screens accept [your own `LogSource`](#custom-log-sources).
+- **Chasing crashes?** Turn on [persistence](#capture-logs) to keep earlier sessions, and see
+  [why each process ended](#process-exits) (Android 11+).
+
+Adding a dependency collects nothing by itself. There is no automatic initializer: logs are captured
+only after you call `install()`. The library never uses the network.
+
+## Quick start
+
+Requires minSdk 26. Artifacts are on Maven Central.
+
+### 1. Add what you need
 
 ```kotlin
 dependencies {
-    debugImplementation("io.github.pedronveloso:logviewer:0.16.0")
+    // Developer viewer, debug builds only.
+    debugImplementation("io.github.pedronveloso:logviewer:0.17.0")
+    // End-user report screen, every build.
+    implementation("io.github.pedronveloso:logviewer-report:0.17.0")
 }
 ```
 
-For local development against this repository instead of the published artifact, add a composite
-build to the host's `settings.gradle.kts`:
+Both include `logviewer-core` and Timber. To use core alone, add
+`implementation("io.github.pedronveloso:logviewer-core:0.17.0")`. Use the same version for all of
+them; Gradle lifts older ones to the newest in use.
 
-```kotlin
-includeBuild("../pnv-in-app-logs-viewer")
-```
+### 2. Start capturing
 
-Keep all references to the library in `src/debug/`. If production code needs to reach a debug
-menu, use a small interface or variant-specific entry point with a no-op `src/release/`
-implementation. A release build then has no viewer classes, manifest provider, or viewer resources.
-Apps that deliberately want production access may use `implementation` instead.
-
-The published Maven group is independent of the library's Kotlin package,
-`com.pedronveloso.logviewer`.
-
-## Versioning
-
-The library uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Every change set
-bumps the `:logviewer` version and keeps the dependency example above in sync. While the API is
-pre-1.0, bump MINOR for new features or breaking changes and PATCH for fixes, documentation, or
-tooling. From 1.0 onward, bump MAJOR for breaking API changes, MINOR for compatible features, and
-PATCH for fixes, documentation, or tooling.
-Use the highest applicable bump when a change set contains more than one kind of change.
-
-`:logviewer` builds with Kotlin's [explicit API mode](https://kotlinlang.org/docs/whatsnew14.html#explicit-api-mode-for-library-authors)
-(`kotlin { explicitApi() }`), so every public declaration must carry an explicit visibility
-modifier. This keeps the public surface intentional ahead of the SemVer policy above.
-
-## Publish a release
-
-Follow the step-by-step [Maven Central release guide](docs/release.md). Only the `:logviewer`
-release AAR is published. The project is licensed under [Apache 2.0](LICENSE).
-
-## Capture with the library
-
-Create one capture in the host `Application` and explicitly install it. Keep it somewhere the
-debug screen can access it, such as a dependency-injection singleton:
+In your `Application`:
 
 ```kotlin
 val capture =
   TimberLogCapture.Builder(this)
     .persistAcrossCrashes(true)
+    .minimumPriority(Log.INFO) // Leave debug noise out of what users send.
     .redact(StandardLogRedactor::redact)
     .build()
 capture.install()
 ```
 
-Every builder option has a default, so `TimberLogCapture.Builder(this).build()` is a valid
-memory-only capture. Construct captures through the builder.
+Then log with Timber as usual. Keep `capture` where your screens can reach it, for example in your
+dependency injection graph.
 
-Then render it inside the app's theme and navigation:
+If you only use the developer viewer (`debugImplementation`), this code and every other reference to
+the library must live in `src/debug/`. See [Keeping the viewer out of release](#keeping-the-viewer-out-of-release).
+
+### 3. Show a screen
+
+Inside your app's theme and navigation:
+
+```kotlin
+// For developers
+LogViewer(source = capture, onBack = onBack)
+
+// For end users. You decide how the report is delivered.
+LogReportScreen(
+  source = capture,
+  onSend = { report -> supportApi.upload(report.file, report.userNote) },
+  onBack = onBack,
+)
+```
+
+## End-user report screen
+
+Users see exactly which entries will be sent, can describe the problem, and press **Send report**.
+
+| Light theme | Dark theme | Your colors |
+| :---: | :---: | :---: |
+| <img src="docs/images/report-light.png" alt="Report screen in a light theme" width="240"> | <img src="docs/images/report-dark.png" alt="Report screen in a dark theme" width="240"> | <img src="docs/images/report-brand.png" alt="Report screen using a teal app color scheme" width="240"> |
+
+The library never touches the network. `onSend` is a `suspend` function on the main thread, so move
+blocking work to `Dispatchers.IO`. Returning marks the report as sent; throwing offers a retry.
+Rotation keeps a send running, and leaving the screen cancels it.
+
+`LogReport` carries `entries`, the same entries as a UTF-8 text `file` with its FileProvider `uri`,
+and the `userNote` (up to 4,000 characters), which is not part of the file and is not redacted.
+`StandardLogRedactor` matches patterns and cannot recognize every secret, so don't log them.
+
+The logs are read once, when the screen opens. By default the screen includes the current session
+and the one before it, which is where a crash usually is, and applies `StandardLogRedactor` before
+showing or sending, on top of any redaction done at capture. Process exit history and raw platform
+traces are never included.
+
+| To change | Use | Default |
+| --- | --- | --- |
+| Colors, typography, shapes | The surrounding `MaterialTheme` | Inherited |
+| Wording and translations | `pnv_report_` string resources | English |
+| Intro area, for example a privacy link | `header` | `LogReportDefaults.Header()` |
+| Title bar, or `{}` if the app has its own | `topBar` | `LogReportDefaults.TopBar(onBack)` |
+| Note field | `showNoteField` | Shown |
+| Sessions included | `sessions` | `ReportSessions.CurrentAndPrevious` |
+| Redaction before display and send | `redact` | `StandardLogRedactor::redact` |
+
+The screen never creates its own theme, so without a `MaterialTheme` it gets the default light one.
+It does not read XML themes: a View-based app hosts it in a `ComposeView` inside a
+[Compose theme](https://developer.android.com/develop/ui/compose/designsystems/views-to-compose).
+
+When R8 obfuscates the app, tags that Timber infers from class names are obfuscated too, and stack
+traces need the mapping file to read. Tags set with `Timber.tag()` are unaffected.
+
+## Developer viewer
+
+Search, filter by severity, follow new entries, inspect exception traces, and share or save what you
+see. On wide screens the list and details sit side by side.
+
+<img src="docs/images/viewer-tablet.png" alt="Developer viewer on a tablet, with the log list beside the details of an error" width="720">
 
 ```kotlin
 LogViewer(source = capture, onBack = onBack)
 ```
+
+### Toolbar actions
+
+The built-in Share, Save, and Clear buttons default to visible. Save opens Android's Save As
+picker so users can choose a filename and folder for the text export. It needs no storage permission
+and appears in hosts that provide an AndroidX activity result registry, such as a
+`ComponentActivity`. A confirmed save continues if the viewer closes. Clear is hidden for
+read-only sources.
+
+Use `LogViewerOptions.Builder` to hide individual buttons or add a custom export button that
+receives a `LogExport` with a temporary `File`, a FileProvider content `uri`, and `mimeType`.
+
+```kotlin
+val options = remember {
+  LogViewerOptions.Builder()
+    .showShareButton(false)
+    .showSaveButton(false)
+    .showClearButton(false)
+    .exportAction(
+      contentDescription = "Send logs to support",
+      icon = { Icon(Icons.Outlined.Send, contentDescription = null) },
+      onExport = { export ->
+        // A suspend callback: use export.file for an upload, or export.uri for another app.
+        // Move blocking file/network work to Dispatchers.IO.
+        supportUploader.upload(export.file)
+      },
+    )
+    .build()
+}
+LogViewer(source = capture, onBack = onBack, options = options)
+```
+
+Share, Save, and custom export all use the selected session's entries after search and level
+filters, including separate exception traces. The viewer writes UTF-8 files off the UI thread and
+exports caller-provided log content as supplied.
+
+The custom callback runs on the UI coroutine and can suspend. Export buttons are disabled until
+it completes, exceptions appear in the viewer, and leaving the viewer cancels the operation.
+Copy the callback's file for durable work. It lives in private cache storage, and exports older
+than a day are deleted on a later export. When sending `uri` to another app, set
+`FLAG_GRANT_READ_URI_PERMISSION` and include it in `ClipData` and `EXTRA_STREAM`.
+
+`options` also works with any external `LogSource`. These options control the toolbar on the Logs tab.
+
+The debug sample detects [LocalSend](https://localsend.org/) on each resume, loads its icon from
+Android, and offers **Send logs with LocalSend** only when its text-file share activity is available.
+It sends directly to LocalSend with a temporary read grant. Install LocalSend, open the sample's
+Logs screen, and tap its icon to choose a nearby device. If LocalSend is removed, the button goes
+away on resume; a removal between resume and a tap is reported in the viewer. Detection uses a
+package-scoped visibility query in debug/R8 only; release has no viewer or LocalSend integration.
+
+### Adaptive layout
+
+The viewer adapts to the width available inside its host, including split-screen windows.
+Below 600 dp it uses the phone layout and initial-letter severity filters. From 600 dp the
+filters show full level names and wrap as needed. At 840 dp and wider, a compact log list sits
+beside a persistent detail pane; narrower windows use the details sheet.
+
+The detail pane starts with “Select a log entry”. Selecting an entry pauses Follow, and new
+entries never replace the selection. Resume Follow to scroll to new logs while keeping the
+inspected entry pinned. Filtering can hide the selected row without closing its details;
+switching sessions, clearing the session, or removal of that entry clears the selection.
+Details include the full message, separate exception trace, tag filtering, and the shared
+“Wrap long lines” preference. The tablet detail pane also shows the session and elapsed time
+since the previous visible entry; the phone details sheet retains its existing content.
+Elapsed times in the list and tablet detail pane compare adjacent visible entries.
+
+### Localization
+
+All viewer UI text lives in `strings.xml` under `pnv_`-prefixed names, so a host app can translate it
+by adding a `values-xx/strings.xml` with the same names, or override a string in its own `values/`.
+Shared exit details and traces use the device language too. Log content is never translated, and error details taken from an exception's message appear as the system reports them.
+
+### Keeping the viewer out of release
+
+With only `debugImplementation` of the viewer, keep all references to the library in `src/debug/`.
+If production code needs to reach a debug menu, use a small interface or variant-specific entry
+point with a no-op `src/release/` implementation. A release build then has no library classes,
+manifest provider, or resources. With `logviewer-report`, release builds contain core and the report
+screen, and still none of the developer viewer. The [`:sample`](sample) app shows this setup.
+
+## Capture logs
 
 `persistAcrossCrashes` defaults to `false`. Memory keeps the newest 1,000 entries by default.
 Persistent capture keeps at most two 1 MiB segments for each of the three newest process sessions
@@ -90,7 +226,8 @@ marked when truncated. An incomplete tail record after a crash is discarded whil
 records remain readable. Disk failure leaves the in-memory store operating and appears on Status.
 Persistence covers process crashes; it does not claim durability against device power loss.
 
-`StandardLogRedactor` is an opt-in policy for URLs, common credential fields, Bearer and Basic
+`StandardLogRedactor` is an opt-in policy for capture (the report screen applies it by default), for
+URLs, common credential fields, cookies, Bearer and Basic
 values, email addresses, and UUIDs. Pass `StandardLogRedactor::redact` as shown above to use it;
 capture without a `redact` callback keeps text unchanged. The policy runs on messages, throwable
 stack traces, and tags before either memory or disk storage. Pattern matching cannot recognize
@@ -107,23 +244,6 @@ call wins, replacing any previous callback or opt-out choice.
 
 The viewer also remembers one UI preference, whether long lines wrap in the entry details, in a
 private `SharedPreferences` file named `pnv_logviewer`; it never stores log content there.
-
-## Custom log sources
-
-An app that keeps its own log store can implement `LogSource` and check it from a unit test with
-`LogSourceContract`. It needs no test-framework dependency and fails with an `AssertionError`
-naming the broken rule: unique sessions, entries oldest first with increasing IDs, immutable
-snapshots, and either a `changes` emission or a working manual refresh when `changes` is null.
-
-```kotlin
-LogSourceContract.verify(source = MyLogSource(store), emitEntry = { store.add(entry("new")) })
-```
-
-## Localization
-
-All viewer UI text lives in `strings.xml` under `pnv_`-prefixed names, so a host app can translate it
-by adding a `values-xx/strings.xml` with the same names, or override a string in its own `values/`.
-Shared exit details and traces use the device language too. Log content is never translated, and error details taken from an exception's message appear as the system reports them.
 
 ## Process exits
 
@@ -220,7 +340,7 @@ Crossing the cap first only throttles the process; the kill comes once its anony
 swap goes well past it, so lower the cap if nothing happens. `adb shell logcat -s MemoryLimiter`
 shows the kill. The cap lasts for that process only.
 
-## Use an existing store
+## Custom log sources
 
 Implement `LogSource` to adapt an app's in-memory or persistent Timber store. Supply immutable
 session and entry snapshots, `capabilities` and `health` state flows, and a `changes` flow if new
@@ -236,64 +356,53 @@ An external source can declare an intentional opt-out with
 `LogCapabilities(redactionConfigured = false, redactionOption = RedactionOption.NO_REDACTION, …)`.
 The viewer uses the host's `MaterialTheme`; it does not depend on Lazulite or AltSea styles.
 
-## Toolbar actions
+### Check your implementation
 
-The built-in Share, Save, and Clear buttons default to visible. Save opens Android's Save As
-picker so users can choose a filename and folder for the text export. It needs no storage permission
-and appears in hosts that provide an AndroidX activity result registry, such as a
-`ComponentActivity`. A confirmed save continues if the viewer closes. Clear is hidden for
-read-only sources.
-
-Use `LogViewerOptions.Builder` to hide individual buttons or add a custom export button that
-receives a `LogExport` with a temporary `File`, a FileProvider content `uri`, and `mimeType`.
+An app that keeps its own log store can implement `LogSource` and check it from a unit test with
+`LogSourceContract`. It needs no test-framework dependency and fails with an `AssertionError`
+naming the broken rule: unique sessions, entries oldest first with increasing IDs, immutable
+snapshots, and either a `changes` emission or a working manual refresh when `changes` is null.
 
 ```kotlin
-val options = remember {
-  LogViewerOptions.Builder()
-    .showShareButton(false)
-    .showSaveButton(false)
-    .showClearButton(false)
-    .exportAction(
-      contentDescription = "Send logs to support",
-      icon = { Icon(Icons.Outlined.Send, contentDescription = null) },
-      onExport = { export ->
-        // A suspend callback: use export.file for an upload, or export.uri for another app.
-        // Move blocking file/network work to Dispatchers.IO.
-        supportUploader.upload(export.file)
-      },
-    )
-    .build()
-}
-LogViewer(source = capture, onBack = onBack, options = options)
+LogSourceContract.verify(source = MyLogSource(store), emitEntry = { store.add(entry("new")) })
 ```
 
-Share, Save, and custom export all use the selected session's entries after search and level
-filters, including separate exception traces. The viewer writes UTF-8 files off the UI thread and
-exports caller-provided log content as supplied.
+## Try the sample
 
-The custom callback runs on the UI coroutine and can suspend. Export buttons are disabled until
-it completes, exceptions appear in the viewer, and leaving the viewer cancels the operation.
-Copy the callback's file for durable work. It lives in private cache storage, and exports older
-than a day are deleted on a later export. When sending `uri` to another app, set
-`FLAG_GRANT_READ_URI_PERMISSION` and include it in `ClipData` and `EXTRA_STREAM`.
+Run `./gradlew testDebugUnitTest :sample:assembleDebug :sample:assembleRelease`, then
+install and launch the debug sample. On the home screen, toggle Share, Clear logs, LocalSend,
+and process exit history before opening Logs. These choices survive rotation and returning from
+the viewer; the LocalSend toggle is available only while LocalSend is installed. Generate logs,
+open Logs, and use search, severity chips,
+Follow, share, and Status. Tap **Crash app to test recovery**, relaunch the sample, open
+Logs, and select the previous session. Tap **Report a problem** to try the end-user screen, which
+sends nothing. The sample's release variant has that screen and no developer viewer.
 
-You can also set defaults on `TimberLogCapture.Builder(context).viewerOptions(options).build()`;
-`LogViewer` uses them automatically for that capture. An explicit `options` argument overrides
-them and also works with any external `LogSource`. These options control the toolbar on the Logs tab.
+For R8 integration coverage, see [Testing the optimized sample](docs/r8-testing.md).
 
-The debug sample detects [LocalSend](https://localsend.org/) on each resume, loads its icon from
-Android, and offers **Send logs with LocalSend** only when its text-file share activity is available.
-It sends directly to LocalSend with a temporary read grant. Install LocalSend, open the sample's
-Logs screen, and tap its icon to choose a nearby device. If LocalSend is removed, the button goes
-away on resume; a removal between resume and a tap is reported in the viewer. Detection uses a
-package-scoped visibility query in debug/R8 only; release has no viewer or LocalSend integration.
+For local development against this repository instead of the published artifacts, add a composite
+build to the host's `settings.gradle.kts`:
 
-## Upgrading to 0.14.0
+```kotlin
+includeBuild("../pnv-in-app-logs-viewer")
+```
+
+## Upgrading
+
+### To 0.17.0
+
+- The library is split into `logviewer-core`, `logviewer` and `logviewer-report`. Kotlin packages
+  are unchanged, and `logviewer` exposes core, so existing dependencies and imports keep working.
+- `TimberLogCapture.Builder.viewerOptions(...)` is gone, so that capture no longer depends on
+  Compose. Pass `options` to `LogViewer` instead.
+- `LogExport` moved to `logviewer-core`, and core no longer brings Compose with it.
+
+### To 0.14.0
 
 0.14.0 builds with Kotlin 2.5.0 and Compose BOM 2026.12.00. Apps that include the viewer must
 compile against Android API 37.1 or later. The viewer's own API is unchanged.
 
-## API changes in 0.13.0
+### API changes in 0.13.0
 
 This pre-1.0 release narrows the public API. Migrate direct `TimberLogCapture(...)` construction to
 `TimberLogCapture.Builder(context)…build()`. The clock override is an internal test seam.
@@ -307,31 +416,23 @@ The default alert set is also internal; `alertOn(setOf(...))` explicitly selects
 The log-source contract and its data models, redactor, capture lifecycle, process-exit configuration,
 history, acknowledgement and trace access remain public for custom integrations.
 
-## Adaptive viewer layout
+## Versioning
 
-The viewer adapts to the width available inside its host, including split-screen windows.
-Below 600 dp it uses the phone layout and initial-letter severity filters. From 600 dp the
-filters show full level names and wrap as needed. At 840 dp and wider, a compact log list sits
-beside a persistent detail pane; narrower windows use the details sheet.
+The library uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Every change set
+bumps `PNV_VERSION` in `gradle.properties`, which all three artifacts share, and keeps the dependency
+examples above in sync. While the API is
+pre-1.0, bump MINOR for new features or breaking changes and PATCH for fixes, documentation, or
+tooling. From 1.0 onward, bump MAJOR for breaking API changes, MINOR for compatible features, and
+PATCH for fixes, documentation, or tooling.
+Use the highest applicable bump when a change set contains more than one kind of change.
 
-The detail pane starts with “Select a log entry”. Selecting an entry pauses Follow, and new
-entries never replace the selection. Resume Follow to scroll to new logs while keeping the
-inspected entry pinned. Filtering can hide the selected row without closing its details;
-switching sessions, clearing the session, or removal of that entry clears the selection.
-Details include the full message, separate exception trace, tag filtering, and the shared
-“Wrap long lines” preference. The tablet detail pane also shows the session and elapsed time
-since the previous visible entry; the phone details sheet retains its existing content.
-Elapsed times in the list and tablet detail pane compare adjacent visible entries.
+The library modules build with Kotlin's [explicit API mode](https://kotlinlang.org/docs/whatsnew14.html#explicit-api-mode-for-library-authors)
+(`kotlin { explicitApi() }`), so every public declaration must carry an explicit visibility
+modifier. This keeps the public surface intentional ahead of the SemVer policy above.
 
-## Try the sample
+The project builds with AGP 9.5.3, Kotlin 2.5.0, Compose BOM 2026.12.00 and Java 17 bytecode.
 
-Run `./gradlew :logviewer:testDebugUnitTest :sample:assembleDebug :sample:assembleRelease`, then
-install and launch the debug sample. On the home screen, toggle Share, Clear logs, LocalSend,
-and process exit history before opening Logs. These choices survive rotation and returning from
-the viewer; the LocalSend toggle is available only while LocalSend is installed. Generate logs,
-open Logs, and use search, severity chips,
-Follow, share, and Status. Tap **Crash app to test recovery**, relaunch the sample, open
-Logs, and select the previous session. The sample's release variant contains no viewer dependency
-or viewer screen.
+## Publish a release
 
-For R8 integration coverage, see [Testing the optimized sample](docs/r8-testing.md).
+Follow the step-by-step [Maven Central release guide](docs/release.md). Only the three library
+release AARs are published. The project is licensed under [Apache 2.0](LICENSE).

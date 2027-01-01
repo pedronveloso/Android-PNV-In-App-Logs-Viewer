@@ -66,6 +66,27 @@ class TimberLogCaptureTest {
   }
 
   @Test
+  fun `entries below the minimum priority are neither redacted nor stored`() = runBlocking {
+    val seen = mutableListOf<String>()
+    val capture =
+      TimberLogCapture.Builder(context)
+        .minimumPriority(Log.WARN)
+        .redact { it.also(seen::add) }
+        .processExits(enabled = false)
+        .build()
+    capture.install()
+    Timber.tag("Key").v("verbose")
+    Timber.tag("Key").i("info")
+    Timber.tag("Key").w("warning")
+    Timber.tag("Key").e("error")
+
+    val entries = capture.entries(capture.sessions().first().id)
+    assertThat(entries.map(LogEntry::message)).containsExactly("warning", "error").inOrder()
+    assertThat(seen).containsNoneOf("verbose", "info")
+    Unit
+  }
+
+  @Test
   fun `standard policy redacts tags messages and throwable text before persistence`() =
     runBlocking {
       val capture =
@@ -123,12 +144,6 @@ class TimberLogCaptureTest {
 
     assertThat(capture.capabilities.value.redactionConfigured).isFalse()
     assertThat(capture.capabilities.value.redactionOption).isEqualTo(RedactionOption.NO_REDACTION)
-    assertThat(
-        statusMessages(context.resources, capture.capabilities.value, capture.health.value).map {
-          it.title
-        },
-      )
-      .doesNotContain("Redaction is not configured")
     val entry = capture.entries(capture.sessions().first().id).single()
     assertThat(entry.tag).isEqualTo("person@example.com")
     assertThat(entry.message).isEqualTo("password=hunter2")
@@ -152,11 +167,6 @@ class TimberLogCaptureTest {
         assertThat(capture.capabilities.value.redactionConfigured).isFalse()
         assertThat(capture.capabilities.value.redactionOption)
           .isEqualTo(RedactionOption.NOT_SPECIFIED)
-        assertThat(
-            statusMessages(context.resources, capture.capabilities.value, capture.health.value)
-              .map { it.title },
-          )
-          .contains("Redaction is not configured")
       }
   }
 

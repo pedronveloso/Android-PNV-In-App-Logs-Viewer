@@ -130,20 +130,16 @@ class LogViewerComposeTest {
   }
 
   @Test
-  fun toolbarBuilderHidesBuiltInButtonsAndUsesCaptureDefaults() {
+  fun toolbarBuilderHidesBuiltInButtons() {
     val context = ApplicationProvider.getApplicationContext<Context>()
-    val capture =
-      TimberLogCapture.Builder(context)
-        .processExits(false)
-        .viewerOptions(
-          LogViewerOptions.Builder()
-            .showShareButton(false)
-            .showSaveButton(false)
-            .showClearButton(false)
-            .build(),
-        )
+    val capture = TimberLogCapture.Builder(context).processExits(false).build()
+    val options =
+      LogViewerOptions.Builder()
+        .showShareButton(false)
+        .showSaveButton(false)
+        .showClearButton(false)
         .build()
-    compose.setContent { MaterialTheme { LogViewer(capture, onBack = {}) } }
+    compose.setContent { MaterialTheme { LogViewer(capture, onBack = {}, options = options) } }
     compose.waitForIdle()
     compose.onNodeWithContentDescription("Share visible logs").assertDoesNotExist()
     compose.onNodeWithContentDescription("Save visible logs").assertDoesNotExist()

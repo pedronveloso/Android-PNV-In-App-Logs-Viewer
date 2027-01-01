@@ -36,13 +36,13 @@ jobs:
         run: ./gradlew spotlessCheck
 
       - name: Run library unit tests
-        run: ./gradlew :logviewer:testDebugUnitTest
+        run: ./gradlew :logviewer-core:testDebugUnitTest :logviewer:testDebugUnitTest :logviewer-report:testDebugUnitTest
 
       - name: Run sample unit tests
         run: ./gradlew :sample:test
 
       - name: Lint library and sample variants
-        run: ./gradlew :logviewer:lintDebug :logviewer:lintRelease :sample:lintDebug :sample:lintRelease :sample:lintR8
+        run: ./gradlew :logviewer-core:lintDebug :logviewer-core:lintRelease :logviewer:lintDebug :logviewer:lintRelease :logviewer-report:lintDebug :logviewer-report:lintRelease :sample:lintDebug :sample:lintRelease :sample:lintR8
 
       - name: Upload lint reports on failure
         if: failure()
@@ -50,8 +50,8 @@ jobs:
         with:
           name: lint-reports
           path: |
-            logviewer/build/reports/lint-results-*.html
-            logviewer/build/reports/lint-results-*.xml
+            logviewer*/build/reports/lint-results-*.html
+            logviewer*/build/reports/lint-results-*.xml
             sample/build/reports/lint-results-*.html
             sample/build/reports/lint-results-*.xml
           if-no-files-found: ignore
@@ -59,6 +59,9 @@ jobs:
 
       - name: Build sample variants
         run: ./gradlew :sample:assembleDebug :sample:assembleRelease :sample:assembleR8 :r8test:assembleR8 :sample:analyzeR8R8Config
+
+      - name: Verify the sample release has the report screen and no viewer
+        run: python3 .github/scripts/check_release_apk.py
 
       - name: Upload R8 analysis reports
         if: always()

@@ -40,6 +40,7 @@ import timber.log.Timber
 @Composable
 fun SampleContent(modifier: Modifier = Modifier) {
   var showViewer by rememberSaveable { mutableStateOf(false) }
+  var showReport by rememberSaveable { mutableStateOf(false) }
   var count by remember { mutableIntStateOf(0) }
   var scenario by rememberSaveable { mutableStateOf(StatusDemoScenario.REAL) }
   var settings by
@@ -53,9 +54,14 @@ fun SampleContent(modifier: Modifier = Modifier) {
     remember(context, settings, localSendIcon) {
       sampleViewerOptions(context, settings, localSendIcon)
     }
-  val returnHome = { showViewer = false }
-  BackHandler(enabled = showViewer, onBack = returnHome)
-  if (showViewer) {
+  val returnHome = {
+    showViewer = false
+    showReport = false
+  }
+  BackHandler(enabled = showViewer || showReport, onBack = returnHome)
+  if (showReport) {
+    SampleReport(SampleApplication.capture, onBack = returnHome, modifier = modifier)
+  } else if (showViewer) {
     LogViewer(
       source = remember(scenario) { scenario.source(SampleApplication.capture) },
       onBack = returnHome,
@@ -84,6 +90,7 @@ fun SampleContent(modifier: Modifier = Modifier) {
         error("Intentional sample crash")
       },
       onOpenLogs = { showViewer = true },
+      onOpenReport = { showReport = true },
       modifier = modifier,
       warningCount = warnings.totalCount,
       settings = settings,
@@ -105,6 +112,7 @@ private fun SampleHome(
   settings: SampleViewerSettings = SampleViewerSettings(),
   onSettingsChange: (SampleViewerSettings) -> Unit = {},
   localSendAvailable: Boolean = false,
+  onOpenReport: () -> Unit = {},
 ) {
   var scenarioMenu by remember { mutableStateOf(false) }
   Column(
@@ -166,6 +174,7 @@ private fun SampleHome(
     Button(onClick = onOpenLogs) {
       Text(if (warningCount > 0) "Open logs ($warningCount warnings)" else "Open logs")
     }
+    Button(onClick = onOpenReport) { Text("Report a problem (end-user screen)") }
     Button(onClick = onCrash) { Text("Crash app to test recovery") }
     Text("After a crash, reopen the app and choose the previous session in Logs.")
   }

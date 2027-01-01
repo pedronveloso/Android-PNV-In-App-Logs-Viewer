@@ -58,38 +58,19 @@ jobs:
         run: ./gradlew spotlessCheck
 
       - name: Run library unit tests
-        run: ./gradlew :logviewer:testDebugUnitTest
+        run: ./gradlew :logviewer-core:testDebugUnitTest :logviewer:testDebugUnitTest :logviewer-report:testDebugUnitTest
 
       - name: Run sample unit tests
         run: ./gradlew :sample:test
 
       - name: Lint library and sample variants
-        run: ./gradlew :logviewer:lintDebug :logviewer:lintRelease :sample:lintDebug :sample:lintRelease
+        run: ./gradlew :logviewer-core:lintDebug :logviewer-core:lintRelease :logviewer:lintDebug :logviewer:lintRelease :logviewer-report:lintDebug :logviewer-report:lintRelease :sample:lintDebug :sample:lintRelease
 
       - name: Build sample variants
         run: ./gradlew :sample:assembleDebug :sample:assembleRelease
 
-      - name: Verify the sample release excludes the viewer
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          from zipfile import ZipFile
-
-          apk = Path("sample/build/outputs/apk/release/sample-release-unsigned.apk")
-          markers = (
-              b"Lcom/pedronveloso/logviewer/LogViewer;",
-              b"Lcom/pedronveloso/logviewer/TimberLogCapture;",
-              b"com.pedronveloso.logviewer.LogViewerFileProvider",
-              b"pnv_logviewer_paths",
-          )
-          with ZipFile(apk) as archive:
-              for name in archive.namelist():
-                  if "pnv_logviewer" in name.lower():
-                      raise SystemExit(f"Viewer content found in release APK: {name}")
-                  content = archive.read(name)
-                  if any(marker in content for marker in markers):
-                      raise SystemExit(f"Viewer content found in release APK: {name}")
-          PY
+      - name: Verify the sample release has the report screen and no viewer
+        run: python3 .github/scripts/check_release_apk.py
 
       - name: Publish automatically to Maven Central
         env:
@@ -101,4 +82,4 @@ jobs:
           : "${ORG_GRADLE_PROJECT_mavenCentralUsername:?Missing MAVEN_CENTRAL_USERNAME secret}"
           : "${ORG_GRADLE_PROJECT_mavenCentralPassword:?Missing MAVEN_CENTRAL_PASSWORD secret}"
           : "${ORG_GRADLE_PROJECT_signingInMemoryKey:?Missing SIGNING_IN_MEMORY_KEY secret}"
-          ./gradlew -PmavenCentralDeploymentValidation=PUBLISHED -PSONATYPE_CLOSE_TIMEOUT_SECONDS=3600 :logviewer:publishAndReleaseToMavenCentral
+          ./gradlew -PmavenCentralDeploymentValidation=PUBLISHED -PSONATYPE_CLOSE_TIMEOUT_SECONDS=3600 :logviewer-core:publishAndReleaseToMavenCentral :logviewer:publishAndReleaseToMavenCentral :logviewer-report:publishAndReleaseToMavenCentral
