@@ -17,7 +17,8 @@ API = os.environ.get("GITHUB_API_URL", "https://api.github.com")
 WORK = ".opencode-review"
 MARKER = re.compile(r"<!-- opencode-review:([0-9a-f]{12}) -->")
 FIXED_MARKER = "<!-- opencode-review:fixed -->"
-BOT = "github-actions"
+# GraphQL and REST spell the same bot differently.
+BOTS = ("github-actions", "github-actions[bot]")
 MAX_COMMENTS = 25
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
@@ -133,7 +134,7 @@ def parse_threads(nodes):
 
 
 def is_bot(comment):
-    return (comment.get("author") or {}).get("login") == BOT
+    return (comment.get("author") or {}).get("login") in BOTS
 
 
 def fingerprint(path, title):

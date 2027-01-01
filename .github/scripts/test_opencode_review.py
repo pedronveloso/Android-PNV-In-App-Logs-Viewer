@@ -40,7 +40,8 @@ class ReviewTest(unittest.TestCase):
 
     def test_only_threads_started_by_the_review_are_tracked(self):
         marked = "x\n\n<!-- opencode-review:0123456789ab -->"
-        self.assertEqual(1, len(review.parse_threads([thread(marked)])))
+        for login in review.BOTS:
+            self.assertEqual(1, len(review.parse_threads([thread(marked, login=login)])))
         self.assertEqual([], review.parse_threads([thread(marked, login="someone")]))
         self.assertEqual([], review.parse_threads([thread("no marker")]))
 
