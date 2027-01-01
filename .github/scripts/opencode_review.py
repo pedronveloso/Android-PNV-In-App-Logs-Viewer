@@ -43,13 +43,7 @@ def pull():
 
 def changed_files():
     repo, number = pull()
-    files, page = [], 1
-    while True:
-        batch = request(f"/repos/{repo}/pulls/{number}/files?per_page=100&page={page}")
-        files += batch
-        if len(batch) < 100:
-            return files
-        page += 1
+    return paged(f"/repos/{repo}/pulls/{number}/files")
 
 
 def annotate(patch):
@@ -61,9 +55,9 @@ def annotate(patch):
             number = int(hunk.group(1))
             out.append(text)
         elif text.startswith("-") or text.startswith("\\"):
-            out.append(f"{'':6} {text}")
+            out.append(f"     | {text}")
         else:
-            out.append(f"{number:6} {text}")
+            out.append(f"L{number:<4}| {text}")
             lines.add(number)
             number += 1
     return "\n".join(out), lines
@@ -87,8 +81,34 @@ query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
 """
 
 
+def paged(path):
+    items, page = [], 1
+    while True:
+        batch = request(f"{path}?per_page=100&page={page}")
+        items += batch
+        if len(batch) < 100:
+            return items
+        page += 1
+
+
+def parse_summaries(reviews):
+    """Findings that had no changed line live in review summaries, which have no thread."""
+    found = []
+    for item in reviews:
+        if (item.get("user") or {}).get("login") not in BOTS:
+            continue
+        parts = MARKER.split(item.get("body") or "")
+        # split() alternates text and fingerprint; each finding ends with its own marker.
+        for text, mark in zip(parts[0::2], parts[1::2]):
+            found.append(
+                {"id": None, "fingerprint": mark, "finding": text.strip(), "resolved": False, "marked_fixed": True}
+            )
+    return found
+
+
 def previous_findings():
     repo, number = pull()
+    summaries = parse_summaries(paged(f"/repos/{repo}/pulls/{number}/reviews"))
     owner, name = repo.split("/")
     found, cursor = [], None
     while True:
@@ -104,7 +124,7 @@ def previous_findings():
         page = reply["data"]["repository"]["pullRequest"]["reviewThreads"]
         found += parse_threads(page["nodes"])
         if not page["pageInfo"]["hasNextPage"]:
-            return found
+            return found + summaries
         cursor = page["pageInfo"]["endCursor"]
 
 
@@ -198,7 +218,7 @@ def plan(answer, lines_by_path, previous, head):
             )
         else:
             where = f"`{path}`" + (f" line {line}" if type(line) is int else "")
-            unplaced.append(f"{where}: {text}")
+            unplaced.append(f"{where}: {text}\n\n<!-- opencode-review:{mark} -->")
 
     fixed_ids = {
         item.get("id")
@@ -208,7 +228,7 @@ def plan(answer, lines_by_path, previous, head):
     replies = [
         (item["id"], f"This looks fixed as of {head[:7]}. Resolve the thread if you agree.\n\n{FIXED_MARKER}")
         for item in previous
-        if item["id"] in fixed_ids and not item["resolved"] and not item["marked_fixed"]
+        if item["id"] is not None and item["id"] in fixed_ids and not item["resolved"] and not item["marked_fixed"]
     ]
     return comments, unplaced, replies
 
@@ -255,7 +275,7 @@ def post(events_path):
                 raise
             # GitHub rejects the whole review for one bad line, so keep the findings as text.
             print(f"Line comments were rejected: {error.read().decode()}", file=sys.stderr)
-            text = [f"`{c['path']}` line {c['line']}: {MARKER.sub('', c['body']).strip()}" for c in comments]
+            text = [f"`{c['path']}` line {c['line']}: {c['body']}" for c in comments]
             review = {
                 "commit_id": head,
                 "event": "COMMENT",

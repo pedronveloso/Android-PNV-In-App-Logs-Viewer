@@ -1,7 +1,7 @@
 Review this pull request following the repository guidelines in AGENTS.md. Read AGENTS.md first.
 
-The change is in `.opencode-review/diff.txt`. Each line that exists in the new version of a file
-starts with its line number there; removed lines have no number. Read the diff and the surrounding
+The change is in `.opencode-review/diff.txt`. Each line that exists in the new version of a file is
+labelled with its line number in that file, as in `L12 |`; removed lines have no label. Read the diff and the surrounding
 code before judging any hunk. You can only read, grep and glob inside the checkout. You cannot run
 commands or edit files. Android CI already runs the build, tests, lint and formatting, so do not
 report formatting or lint.
@@ -50,6 +50,7 @@ Answer with one JSON object and nothing else:
   "previous": [{ "id": 123, "status": "fixed | open" }]
 }
 
-`line` is the new-file line number from the diff that the finding is about. Use empty arrays when
+`line` is the number from the `L` label of the line the finding is about, never the position of that
+line inside diff.txt. Use empty arrays when
 there is nothing to report. In `previous`, include each ID from previous.json whose thread is not
-resolved, and say "fixed" only if you checked that the current code no longer has the problem.
+resolved and whose ID is not null, and say "fixed" only if you checked that the current code no longer has the problem.

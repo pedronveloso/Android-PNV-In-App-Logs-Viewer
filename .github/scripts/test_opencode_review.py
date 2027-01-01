@@ -19,8 +19,8 @@ class ReviewTest(unittest.TestCase):
     def test_annotate_numbers_only_new_file_lines(self):
         text, lines = review.annotate(PATCH)
         self.assertEqual({1, 2, 3, 11}, lines)
-        self.assertIn("     2 +c", text)
-        self.assertIn("       -b", text)
+        self.assertIn("L2   | +c", text)
+        self.assertIn("     | -b", text)
 
     def test_answer_may_be_wrapped_in_prose_and_a_fence(self):
         text = 'Here {it} is:\n```json\n{"findings": [], "summary": "ok"}\n```'
@@ -59,6 +59,15 @@ class ReviewTest(unittest.TestCase):
         comments, unplaced, _ = review.plan(answer, {"A.kt": {3}}, previous, "def")
         self.assertEqual(([], []), (comments, unplaced))
         self.assertEqual("", review.review_body("Nothing new.", comments, unplaced, False))
+
+    def test_findings_in_a_summary_are_not_posted_again(self):
+        answer = {"findings": [finding(line=99), finding(line=98, title="Second")]}
+        _, unplaced, _ = review.plan(answer, {}, [], "abc")
+        body = review.review_body("Two.", [], unplaced, True)
+        posted = {"user": {"login": "github-actions[bot]"}, "body": body}
+        previous = review.parse_summaries([posted])
+        self.assertEqual(2, len(previous))
+        self.assertEqual([], review.plan(answer, {}, previous, "def")[1])
 
     def test_fixed_findings_get_one_reply_while_unresolved(self):
         marked = "x\n\n<!-- opencode-review:0123456789ab -->"
