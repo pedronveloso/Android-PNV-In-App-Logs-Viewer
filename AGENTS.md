@@ -46,7 +46,7 @@ Before calling any piece of work complete:
    applicable bump for mixed changes. Changes that touch only CI workflows, docs, or the sample's
    own code do not need a version bump. Dependabot pull requests are also exempt: merge them
    without a version bump or dependency-example edit. The one exception is that a bump to AGP,
-   Kotlin, or the Compose BOM must still update the toolchain sentence at the top of the README,
+   Kotlin, or the Compose BOM must still update the toolchain sentence under "Versioning" in the README,
    because that line documents the tested combination.
 2. Run `./gradlew spotlessApply`, then `./gradlew spotlessCheck`. Review the formatting changes.
 3. Run the library unit tests with
