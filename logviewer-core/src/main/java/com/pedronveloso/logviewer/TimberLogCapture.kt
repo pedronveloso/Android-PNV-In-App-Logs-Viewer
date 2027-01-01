@@ -1,6 +1,8 @@
 package com.pedronveloso.logviewer
 
 import android.content.Context
+import android.util.Log
+import com.pedronveloso.logviewer.core.R
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.util.ArrayDeque
@@ -85,8 +87,8 @@ internal constructor(
     processExits?.warnings ?: MutableStateFlow(NoLogWarnings).asStateFlow()
   }
 
-  internal var viewerOptions: LogViewerOptions = LogViewerOptions.Default
-    private set
+  // Set once by the builder, before the capture can be installed.
+  private var minimumPriority = Log.VERBOSE
 
   // Only the public builder opts in to writing process summaries.
   internal var linkExitsToSessions = false
@@ -137,13 +139,23 @@ internal constructor(
     private var processExitsEnabled = true
     private var configureProcessExits: ProcessExitHistory.Builder.() -> Unit = {}
     private var linkExitsToSessions = true
-    private var viewerOptions = LogViewerOptions.Default
+    private var minimumPriority = Log.VERBOSE
     private var journalSync = JournalSyncPolicy.ERRORS
 
     /** How many entries the current session keeps in memory. */
     public fun capacity(capacity: Int): Builder = apply {
       require(capacity > 0) { "capacity must be positive" }
       this.capacity = capacity
+    }
+
+    /**
+     * Drops entries below this priority, one of the `android.util.Log` constants, before they are
+     * redacted or stored. Defaults to [Log.VERBOSE], which keeps everything. Release builds that
+     * capture for end-user reports usually want [Log.INFO].
+     */
+    public fun minimumPriority(priority: Int): Builder = apply {
+      require(priority in Log.VERBOSE..Log.ASSERT) { "priority must be a Log priority" }
+      minimumPriority = priority
     }
 
     /** Also writes each session to disk, so the one that crashed can be read after a relaunch. */
@@ -203,9 +215,6 @@ internal constructor(
       linkExitsToSessions = enabled
     }
 
-    /** Default toolbar options used by [LogViewer] for this capture. */
-    public fun viewerOptions(options: LogViewerOptions): Builder = apply { viewerOptions = options }
-
     public fun build(): TimberLogCapture =
       TimberLogCapture(
           context,
@@ -220,7 +229,7 @@ internal constructor(
           DiskJournal(appContext, id, journalSync)
         }
         .also { capture ->
-          capture.viewerOptions = viewerOptions
+          capture.minimumPriority = minimumPriority
           if (processExitsEnabled) {
             capture.processExits =
               ProcessExitHistory.Builder(context)
@@ -269,6 +278,8 @@ internal constructor(
 
   private val tree =
     object : Timber.DebugTree() {
+      override fun isLoggable(tag: String?, priority: Int): Boolean = priority >= minimumPriority
+
       override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
         append(priority, tag, message, t)
       }

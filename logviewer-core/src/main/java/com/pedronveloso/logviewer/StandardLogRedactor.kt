@@ -22,7 +22,7 @@ public object StandardLogRedactor {
     uuid.replace(
       email.replace(
         bearerOrBasic.replace(
-          credentialAssignment.replace(url.replace(value) { sanitizeUrl(it.value) }) {
+          credentialAssignment.replace(url.replace(value) { redactUrl(value, it) }) {
             it.groupValues[1] + it.groupValues[2] + REDACTED
           },
         ) {
@@ -34,6 +34,14 @@ public object StandardLogRedactor {
     ) {
       REDACTED
     }
+
+  /** Leaves a URL this redactor already shortened alone, so a second pass changes nothing. */
+  private fun redactUrl(input: String, match: MatchResult): String {
+    val sanitized = sanitizeUrl(match.value)
+    val alreadyRedacted =
+      sanitized == match.value + REDACTED && input.startsWith(REDACTED, match.range.last + 1)
+    return if (alreadyRedacted) match.value else sanitized
+  }
 
   private fun sanitizeUrl(value: String): String {
     return try {

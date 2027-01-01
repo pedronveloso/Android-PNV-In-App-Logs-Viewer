@@ -29,6 +29,7 @@ composeIcons = { module = "androidx.compose.material:material-icons-extended" }
 composeUiTest = { module = "androidx.compose.ui:ui-test-junit4" }
 composeUiTestManifest = { module = "androidx.compose.ui:ui-test-manifest" }
 activityCompose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
+lifecycleViewmodelCompose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 lifecycleRuntimeCompose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 coreKtx = { module = "androidx.core:core-ktx", version.ref = "core" }
 timber = { module = "com.jakewharton.timber:timber", version.ref = "timber" }

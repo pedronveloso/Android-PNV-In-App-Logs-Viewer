@@ -172,31 +172,10 @@ class ProcessExitHistoryTest {
   }
 
   @Test
-  fun whereTextNamesWhereTheAppWas() {
-    fun where(importance: Int) =
-      ProcessExit(0, 1, ExitReason.Crash, 4, null, importance, 0, 0, "app")
-    assertThat(where(100).whereText(resources)).isEqualTo("It was on screen.")
-    assertThat(where(125).whereText(resources)).isEqualTo("It was running a foreground service.")
-    assertThat(where(200).whereText(resources)).isEqualTo("It was visible.")
-    assertThat(where(400).whereText(resources)).isEqualTo("It was in the background.")
-  }
-
-  @Test
   fun captureBuilderTracksExitsUnlessTurnedOff() {
     assertThat(TimberLogCapture.Builder(context).build().processExits).isNotNull()
     assertThat(TimberLogCapture.Builder(context).processExits(enabled = false).build().processExits)
       .isNull()
-  }
-
-  @Test
-  fun statusMessageExplainsTheExit() {
-    val exit =
-      ProcessExit(0, 1, ExitReason.MemoryLimit, 17, "[KILL PID] kill", 100, 1_480_000, 0, "app")
-    val message = exit.statusMessage(resources, isProblem = true)
-    assertThat(message.title).startsWith("Memory limit • ")
-    // The card stays short; the description and memory live in the details sheet.
-    assertThat(message.detail)
-      .isEqualTo("${resources.getString(ExitReason.MemoryLimit.explanationRes)} It was on screen.")
   }
 }
 

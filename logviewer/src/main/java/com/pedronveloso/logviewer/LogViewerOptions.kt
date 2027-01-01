@@ -1,18 +1,6 @@
 package com.pedronveloso.logviewer
 
-import android.net.Uri
 import androidx.compose.runtime.Composable
-import java.io.File
-
-/**
- * The same UTF-8 text export used by Share and Save: the selected session's filtered entries.
- * [file] is app-private cache storage; copy it if it must outlive cache eviction. Exports older
- * than a day are removed on the next export. [uri] is a FileProvider content URI; grant read access
- * when passing it to another app. Caller-provided log content is exported as supplied.
- */
-public class LogExport internal constructor(public val file: File, public val uri: Uri) {
-  public val mimeType: String = LOG_EXPORT_MIME_TYPE
-}
 
 /**
  * Immutable viewer configuration. Build in the UI so icon and callback can use the current host.

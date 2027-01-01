@@ -69,8 +69,7 @@ public fun LogViewer(
   onBack: () -> Unit,
   modifier: Modifier = Modifier,
   processExits: ProcessExitHistory? = (source as? TimberLogCapture)?.processExits,
-  options: LogViewerOptions =
-    (source as? TimberLogCapture)?.viewerOptions ?: LogViewerOptions.Default,
+  options: LogViewerOptions = LogViewerOptions.Default,
 ) {
   val capabilities by source.capabilities.collectAsState()
   val exitState = key(processExits) { processExits?.state?.collectAsState()?.value }

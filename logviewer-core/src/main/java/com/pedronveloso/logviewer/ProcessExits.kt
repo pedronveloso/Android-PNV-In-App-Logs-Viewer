@@ -2,11 +2,10 @@ package com.pedronveloso.logviewer
 
 import android.app.ActivityManager
 import android.content.Context
-import android.content.res.Resources
 import android.os.Build
 import androidx.annotation.RequiresApi
-import androidx.annotation.StringRes
 import androidx.core.content.edit
+import com.pedronveloso.logviewer.core.R
 import java.io.InputStream
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -21,40 +20,25 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Why Android ended one of the app's processes, with the copy the Status tab shows for it. */
-public enum class ExitReason(
-  @StringRes internal val labelRes: Int,
-  @StringRes internal val explanationRes: Int,
-) {
-  MemoryLimit(R.string.pnv_exit_memory_limit, R.string.pnv_exit_memory_limit_detail),
-  LowMemory(R.string.pnv_exit_low_memory, R.string.pnv_exit_low_memory_detail),
-  Crash(R.string.pnv_exit_crash, R.string.pnv_exit_crash_detail),
-  NativeCrash(R.string.pnv_exit_native_crash, R.string.pnv_exit_native_crash_detail),
-  Anr(R.string.pnv_exit_anr, R.string.pnv_exit_anr_detail),
-  ExitSelf(R.string.pnv_exit_self, R.string.pnv_exit_self_detail),
-  Signaled(R.string.pnv_exit_signaled, R.string.pnv_exit_signaled_detail),
-  StartFailed(R.string.pnv_exit_start_failed, R.string.pnv_exit_start_failed_detail),
-  PermissionChanged(
-    R.string.pnv_exit_permission_changed,
-    R.string.pnv_exit_permission_changed_detail,
-  ),
-  ExcessiveResourceUse(
-    R.string.pnv_exit_excessive_resources,
-    R.string.pnv_exit_excessive_resources_detail,
-  ),
-  UserStopped(R.string.pnv_exit_user_stopped, R.string.pnv_exit_user_stopped_detail),
-  UserProfileStopped(
-    R.string.pnv_exit_user_profile_stopped,
-    R.string.pnv_exit_user_profile_stopped_detail,
-  ),
-  DependencyDied(R.string.pnv_exit_dependency_died, R.string.pnv_exit_dependency_died_detail),
-  Frozen(R.string.pnv_exit_frozen, R.string.pnv_exit_frozen_detail),
-  PackageStateChanged(
-    R.string.pnv_exit_package_state_changed,
-    R.string.pnv_exit_package_state_changed_detail,
-  ),
-  AppUpdated(R.string.pnv_exit_app_updated, R.string.pnv_exit_app_updated_detail),
-  Other(R.string.pnv_exit_other, R.string.pnv_exit_other_detail),
-  Unknown(R.string.pnv_exit_unknown, R.string.pnv_exit_unknown_detail);
+public enum class ExitReason {
+  MemoryLimit,
+  LowMemory,
+  Crash,
+  NativeCrash,
+  Anr,
+  ExitSelf,
+  Signaled,
+  StartFailed,
+  PermissionChanged,
+  ExcessiveResourceUse,
+  UserStopped,
+  UserProfileStopped,
+  DependencyDied,
+  Frozen,
+  PackageStateChanged,
+  AppUpdated,
+  Other,
+  Unknown;
 
   internal companion object {
     /** What [ProcessExitHistory] flags unless the app chooses otherwise. */
@@ -92,43 +76,13 @@ public data class ProcessExit(
   public val appNote: String? = null,
   /** State another writer left with `setProcessStateSummary`: text when printable, else hex. */
   public val stateSummary: String? = null,
-) {
-  /** Where the app was when it stopped, which decides how much memory it may use. */
-  internal fun whereText(resources: Resources): String =
-    resources.getString(
-      when {
-        importance <= IMPORTANCE_FOREGROUND -> R.string.pnv_where_foreground
-        importance <= IMPORTANCE_FOREGROUND_SERVICE -> R.string.pnv_where_foreground_service
-        importance <= IMPORTANCE_VISIBLE -> R.string.pnv_where_visible
-        importance <= IMPORTANCE_PERCEPTIBLE -> R.string.pnv_where_perceptible
-        else -> R.string.pnv_where_background
-      },
-    )
+)
 
-  /** What [status] means for this reason, or null when it carries nothing. */
-  internal fun statusText(resources: Resources): String? =
-    when (reason) {
-      ExitReason.Signaled,
-      ExitReason.NativeCrash,
-      ExitReason.MemoryLimit,
-      ExitReason.LowMemory ->
-        status
-          .takeIf { it > 0 }
-          ?.let { signal ->
-            signalName(signal)?.let {
-              resources.getString(R.string.pnv_status_signal_named, signal, it)
-            } ?: resources.getString(R.string.pnv_status_signal, signal)
-          }
-      ExitReason.ExitSelf -> resources.getString(R.string.pnv_status_exit_code, status)
-      else -> status.takeIf { it != 0 }?.let { resources.getString(R.string.pnv_status_code, it) }
-    }
-}
-
-public enum class TraceKind(@StringRes internal val labelRes: Int) {
+public enum class TraceKind {
   /** The thread dump Android took for an ANR; plain text. */
-  AnrDump(R.string.pnv_trace_anr_dump),
+  AnrDump,
   /** A native crash tombstone, a protobuf following AOSP's `tombstone.proto` (API 31+). */
-  Tombstone(R.string.pnv_trace_tombstone),
+  Tombstone,
 }
 
 /** `ApplicationExitInfo.AnrInfo`, Android 17 (API 37) and later. */
@@ -139,36 +93,7 @@ public data class AnrDetails(
   /** Whether the hang was in front of the user, rather than in a background component. */
   public val userPerceptible: Boolean,
   public val anrId: Int,
-) {
-  internal fun typeLabel(resources: Resources): String =
-    resources.getString(
-      when (type) {
-        1 -> R.string.pnv_anr_no_focused_window
-        2 -> R.string.pnv_anr_input_dispatch
-        3 -> R.string.pnv_anr_broadcast
-        4 -> R.string.pnv_anr_start_foreground_service
-        5 -> R.string.pnv_anr_execute_service
-        6 -> R.string.pnv_anr_content_provider
-        7 -> R.string.pnv_anr_app_triggered
-        8 -> R.string.pnv_anr_short_foreground_service
-        9 -> R.string.pnv_anr_job_service_start
-        10 -> R.string.pnv_anr_application_start
-        else -> R.string.pnv_anr_other
-      },
-    )
-}
-
-private fun signalName(signal: Int): String? =
-  when (signal) {
-    4 -> "SIGILL"
-    6 -> "SIGABRT"
-    7 -> "SIGBUS"
-    8 -> "SIGFPE"
-    9 -> "SIGKILL"
-    11 -> "SIGSEGV"
-    15 -> "SIGTERM"
-    else -> null
-  }
+)
 
 /** The exit history as the Status tab and host apps observe it. */
 public sealed interface ProcessExitState {
@@ -190,7 +115,8 @@ public sealed interface ProcessExitState {
 }
 
 /** The exits still to review; empty in every state but [ProcessExitState.Loaded]. */
-internal val ProcessExitState.pendingExits: List<ProcessExit>
+@InternalLogViewerApi
+public val ProcessExitState.pendingExits: List<ProcessExit>
   get() = (this as? ProcessExitState.Loaded)?.pending.orEmpty()
 
 /**
@@ -528,8 +454,4 @@ private const val REASON_FREEZER = 14
 private const val REASON_PACKAGE_STATE_CHANGE = 15
 private const val REASON_PACKAGE_UPDATED = 16
 private const val REASON_SYSTEM_MEMORY_LIMIT = 17
-private const val IMPORTANCE_FOREGROUND = 100
-private const val IMPORTANCE_FOREGROUND_SERVICE = 125
-private const val IMPORTANCE_VISIBLE = 200
-private const val IMPORTANCE_PERCEPTIBLE = 230
 private const val ANDROID_17 = 37

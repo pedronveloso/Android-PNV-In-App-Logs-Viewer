@@ -4,52 +4,125 @@ A Compose log viewer for Android apps that use Timber. It can capture logs itsel
 from an app-provided `LogSource`. The library has no automatic initializer: adding the dependency
 alone does not plant a tree or collect logs.
 
-The repository has a `:logviewer` Android library and a `:sample` app. It uses AGP 9.5.3, Kotlin
-2.5.0, Compose BOM 2026.12.00, Java 17 bytecode, and minSdk 26.
+The library ships as three artifacts that share one version:
+
+| Artifact | Contains | Typical use |
+| --- | --- | --- |
+| `logviewer` | The developer viewer | `debugImplementation` |
+| `logviewer-report` | A screen where end users review and send their logs | `implementation` |
+| `logviewer-core` | Capture, persistence, redaction, `LogSource` and export, without UI | Comes with the other two, or alone |
+
+The viewer and the report screen both depend on core and never on each other. The repository also
+has a `:sample` app. It uses AGP 9.5.3, Kotlin 2.5.0, Compose BOM 2026.12.00, Java 17 bytecode, and
+minSdk 26.
 
 ## Include in a host app
 
-Use Maven Central (already included by default in most Android projects) and add the dependency
-only to the debug variant:
+Use Maven Central (already included by default in most Android projects) and add the artifacts you
+need. To have the developer viewer in debug builds only:
 
 ```kotlin
 dependencies {
-    debugImplementation("io.github.pedronveloso:logviewer:0.16.0")
+    debugImplementation("io.github.pedronveloso:logviewer:0.17.0")
 }
 ```
 
-For local development against this repository instead of the published artifact, add a composite
+To give end users the report screen in every build, with or without the developer viewer:
+
+```kotlin
+dependencies {
+    implementation("io.github.pedronveloso:logviewer-report:0.17.0")
+}
+```
+
+For local development against this repository instead of the published artifacts, add a composite
 build to the host's `settings.gradle.kts`:
 
 ```kotlin
 includeBuild("../pnv-in-app-logs-viewer")
 ```
 
-Keep all references to the library in `src/debug/`. If production code needs to reach a debug
-menu, use a small interface or variant-specific entry point with a no-op `src/release/`
-implementation. A release build then has no viewer classes, manifest provider, or viewer resources.
-Apps that deliberately want production access may use `implementation` instead.
+With only `debugImplementation` of the viewer, keep all references to the library in `src/debug/`.
+If production code needs to reach a debug menu, use a small interface or variant-specific entry
+point with a no-op `src/release/` implementation. A release build then has no library classes,
+manifest provider, or resources. With `logviewer-report`, release builds contain core and the report
+screen, and still none of the developer viewer.
 
 The published Maven group is independent of the library's Kotlin package,
 `com.pedronveloso.logviewer`.
 
+## Let end users send a report
+
+Capture as usual, usually with a minimum priority so debug noise is not collected for every user:
+
+```kotlin
+val capture =
+  TimberLogCapture.Builder(this)
+    .persistAcrossCrashes(true)
+    .minimumPriority(Log.INFO)
+    .redact(StandardLogRedactor::redact)
+    .build()
+capture.install()
+```
+
+Then show the screen inside the app's theme and navigation, and deliver the report:
+
+```kotlin
+LogReportScreen(
+  source = capture,
+  onSend = { report -> supportApi.upload(report.file, report.userNote) },
+  onBack = onBack,
+)
+```
+
+The user sees the entries that will be sent, can describe the problem, and presses **Send report**.
+The library never touches the network. `onSend` is a `suspend` function on the main thread, so move
+blocking work to `Dispatchers.IO`. Returning marks the report as sent; throwing offers a retry.
+Rotation keeps a send running, and leaving the screen cancels it.
+
+`LogReport` carries `entries`, the same entries as a UTF-8 text `file` with its FileProvider `uri`,
+and the `userNote`, which is not part of the file and is not redacted.
+
+The logs are read once, when the screen opens. By default the screen includes the current session
+and the one before it, which is where a crash usually is, and applies `StandardLogRedactor` before
+showing or sending, on top of any redaction done at capture. Process exit history and raw platform
+traces are never included.
+
+| To change | Use | Default |
+| --- | --- | --- |
+| Colors, typography, shapes | The surrounding `MaterialTheme` | Inherited |
+| Wording and translations | `pnv_report_` string resources | English |
+| Intro area, for example a privacy link | `header` | `LogReportDefaults.Header()` |
+| Title bar, or `{}` if the app has its own | `topBar` | `LogReportDefaults.TopBar(onBack)` |
+| Note field | `showNoteField` | Shown |
+| Sessions included | `sessions` | `ReportSessions.CurrentAndPrevious` |
+| Redaction before display and send | `redact` | `StandardLogRedactor::redact` |
+
+The screen never creates its own theme, so without a `MaterialTheme` it gets the default light one.
+It does not read XML themes: a View-based app hosts it in a `ComposeView` inside a
+[Compose theme](https://developer.android.com/develop/ui/compose/designsystems/views-to-compose).
+
+When R8 obfuscates the app, tags that Timber infers from class names are obfuscated too, and stack
+traces need the mapping file to read. Tags set with `Timber.tag()` are unaffected.
+
 ## Versioning
 
 The library uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Every change set
-bumps the `:logviewer` version and keeps the dependency example above in sync. While the API is
+bumps `PNV_VERSION` in `gradle.properties`, which all three artifacts share, and keeps the dependency
+examples above in sync. While the API is
 pre-1.0, bump MINOR for new features or breaking changes and PATCH for fixes, documentation, or
 tooling. From 1.0 onward, bump MAJOR for breaking API changes, MINOR for compatible features, and
 PATCH for fixes, documentation, or tooling.
 Use the highest applicable bump when a change set contains more than one kind of change.
 
-`:logviewer` builds with Kotlin's [explicit API mode](https://kotlinlang.org/docs/whatsnew14.html#explicit-api-mode-for-library-authors)
+The library modules build with Kotlin's [explicit API mode](https://kotlinlang.org/docs/whatsnew14.html#explicit-api-mode-for-library-authors)
 (`kotlin { explicitApi() }`), so every public declaration must carry an explicit visibility
 modifier. This keeps the public surface intentional ahead of the SemVer policy above.
 
 ## Publish a release
 
-Follow the step-by-step [Maven Central release guide](docs/release.md). Only the `:logviewer`
-release AAR is published. The project is licensed under [Apache 2.0](LICENSE).
+Follow the step-by-step [Maven Central release guide](docs/release.md). Only the three library
+release AARs are published. The project is licensed under [Apache 2.0](LICENSE).
 
 ## Capture with the library
 
@@ -277,9 +350,7 @@ Copy the callback's file for durable work. It lives in private cache storage, an
 than a day are deleted on a later export. When sending `uri` to another app, set
 `FLAG_GRANT_READ_URI_PERMISSION` and include it in `ClipData` and `EXTRA_STREAM`.
 
-You can also set defaults on `TimberLogCapture.Builder(context).viewerOptions(options).build()`;
-`LogViewer` uses them automatically for that capture. An explicit `options` argument overrides
-them and also works with any external `LogSource`. These options control the toolbar on the Logs tab.
+`options` also works with any external `LogSource`. These options control the toolbar on the Logs tab.
 
 The debug sample detects [LocalSend](https://localsend.org/) on each resume, loads its icon from
 Android, and offers **Send logs with LocalSend** only when its text-file share activity is available.
@@ -287,6 +358,14 @@ It sends directly to LocalSend with a temporary read grant. Install LocalSend, o
 Logs screen, and tap its icon to choose a nearby device. If LocalSend is removed, the button goes
 away on resume; a removal between resume and a tap is reported in the viewer. Detection uses a
 package-scoped visibility query in debug/R8 only; release has no viewer or LocalSend integration.
+
+## Upgrading to 0.17.0
+
+- The library is split into `logviewer-core`, `logviewer` and `logviewer-report`. Kotlin packages
+  are unchanged, and `logviewer` exposes core, so existing dependencies and imports keep working.
+- `TimberLogCapture.Builder.viewerOptions(...)` is gone, so that capture no longer depends on
+  Compose. Pass `options` to `LogViewer` instead.
+- `LogExport` moved to `logviewer-core`, and core no longer brings Compose with it.
 
 ## Upgrading to 0.14.0
 
@@ -325,13 +404,13 @@ Elapsed times in the list and tablet detail pane compare adjacent visible entrie
 
 ## Try the sample
 
-Run `./gradlew :logviewer:testDebugUnitTest :sample:assembleDebug :sample:assembleRelease`, then
+Run `./gradlew testDebugUnitTest :sample:assembleDebug :sample:assembleRelease`, then
 install and launch the debug sample. On the home screen, toggle Share, Clear logs, LocalSend,
 and process exit history before opening Logs. These choices survive rotation and returning from
 the viewer; the LocalSend toggle is available only while LocalSend is installed. Generate logs,
 open Logs, and use search, severity chips,
 Follow, share, and Status. Tap **Crash app to test recovery**, relaunch the sample, open
-Logs, and select the previous session. The sample's release variant contains no viewer dependency
-or viewer screen.
+Logs, and select the previous session. Tap **Report a problem** to try the end-user screen, which
+sends nothing. The sample's release variant has that screen and no developer viewer.
 
 For R8 integration coverage, see [Testing the optimized sample](docs/r8-testing.md).

@@ -46,4 +46,20 @@ class StandardLogRedactorTest {
     assertThat(StandardLogRedactor.redact("Pipeline completed in 42 ms"))
       .isEqualTo("Pipeline completed in 42 ms")
   }
+
+  @Test
+  fun `a second pass changes nothing`() {
+    val once =
+      StandardLogRedactor.redact(
+        "GET https://example.com:8080/a?b=c password=x Authorization: Bearer abc me@example.com",
+      )
+
+    assertThat(StandardLogRedactor.redact(once)).isEqualTo(once)
+  }
+
+  @Test
+  fun `a marker after a url does not leave its path in place`() {
+    assertThat(StandardLogRedactor.redact("https://example.com/private<redacted>"))
+      .doesNotContain("private")
+  }
 }

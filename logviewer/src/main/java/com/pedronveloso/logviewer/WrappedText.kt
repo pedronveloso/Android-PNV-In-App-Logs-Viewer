@@ -1,6 +1,5 @@
 package com.pedronveloso.logviewer
 
-import android.content.Context
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +30,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import androidx.core.content.edit
 import java.text.BreakIterator
 
 private val WrapMarkerSize = 14.dp
@@ -120,20 +118,6 @@ internal fun continuationLines(text: String, lineEnds: List<Int>): List<Int> =
     val previousEnd = lineEnds[line - 1]
     previousEnd <= 0 || text[previousEnd - 1] != '\n'
   }
-
-/** Stores viewer UI preferences only; never log content. */
-internal class LogViewerPreferences(context: Context) {
-  private val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-
-  var wrapLongLines: Boolean
-    get() = prefs.getBoolean(KEY_WRAP, false)
-    set(value) = prefs.edit { putBoolean(KEY_WRAP, value) }
-
-  internal companion object {
-    const val FILE = "pnv_logviewer"
-    const val KEY_WRAP = "wrap_long_lines"
-  }
-}
 
 // Material Symbols Outlined "keyboard_return", 24dp.
 internal val KeyboardReturnIcon: ImageVector by lazy {

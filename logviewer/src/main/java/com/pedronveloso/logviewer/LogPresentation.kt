@@ -36,28 +36,6 @@ internal fun LogEntry.matches(filter: LogFilter): Boolean =
       message.contains(filter.query, ignoreCase = true) ||
       tag?.contains(filter.query, ignoreCase = true) == true)
 
-/** Render only the selected entries, appending a separately stored throwable once. */
-internal fun formatLogEntries(entries: List<LogEntry>): String {
-  val date = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
-  return entries.joinToString("\n\n") { entry ->
-    buildString {
-      append(date.format(Date(entry.timestampMillis)))
-      append(' ')
-      append(LogLevel.fromPriority(entry.priority).shortLabel)
-      entry.tag?.takeIf(String::isNotBlank)?.let {
-        append('/')
-        append(it)
-      }
-      append('\n')
-      append(entry.message)
-      entry.throwableStackTrace?.let {
-        if (entry.message.isNotEmpty()) append('\n')
-        append(it)
-      }
-    }
-  }
-}
-
 internal fun formatElapsedTime(
   resources: Resources,
   previousMillis: Long?,

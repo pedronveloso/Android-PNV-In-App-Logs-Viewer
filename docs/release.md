@@ -1,8 +1,9 @@
 # Release to Maven Central
 
-This guide publishes `:logviewer` as `io.github.pedronveloso:logviewer:<version>`. The Kotlin
-package remains `com.pedronveloso.logviewer`. The sample app is not published. The release
-workflow uploads a signed release AAR, sources, Javadoc artifact, POM, and Gradle metadata to
+This guide publishes `:logviewer-core`, `:logviewer` and `:logviewer-report` as
+`io.github.pedronveloso:<module>:<version>`, all with the same version. The Kotlin package remains
+`com.pedronveloso.logviewer`. The sample app is not published. The release
+workflow uploads, for each, a signed release AAR, sources, Javadoc artifact, POM, and Gradle metadata to
 Central Portal and publishes automatically after Central validates the deployment.
 
 The release workflow uses the repository secrets `MAVEN_CENTRAL_USERNAME`,
@@ -12,21 +13,23 @@ Keep the Portal token and private signing key in GitHub Actions secrets, never i
 ## Prepare each release
 
 1. Choose a version using the [README versioning policy](../README.md#versioning). Update
-   `version` in `logviewer/build.gradle.kts` and the README dependency example to the same value.
+   `PNV_VERSION` in `gradle.properties` and the README dependency examples to the same value.
 2. Run the checks required by `AGENTS.md` from the repository root:
 
    ```bash
    ./gradlew spotlessApply
    ./gradlew spotlessCheck
-   ./gradlew :logviewer:testDebugUnitTest
+   ./gradlew :logviewer-core:testDebugUnitTest :logviewer:testDebugUnitTest :logviewer-report:testDebugUnitTest
    ./gradlew :sample:test
+   ./gradlew :logviewer-core:lintDebug :logviewer-core:lintRelease :logviewer-report:lintDebug :logviewer-report:lintRelease
    ./gradlew :logviewer:lintDebug :logviewer:lintRelease :sample:lintDebug :sample:lintRelease
    ./gradlew :sample:assembleDebug :sample:assembleRelease
    ```
 
-   Review changes from formatting. Confirm the sample release APK excludes viewer code and
-   resources. The release workflow repeats these checks and checks the APK for viewer markers.
-3. Review the changes and publishable metadata. The Gradle publication uses the release AAR only;
+   Review changes from formatting. Run `python3 .github/scripts/check_release_apk.py` to confirm the
+   sample release APK has the report screen and excludes viewer code and resources. The release
+   workflow repeats these checks.
+3. Review the changes and publishable metadata. Each Gradle publication uses the release AAR only;
    its POM must carry the correct group, artifact, version, Apache 2.0 license, developer, SCM, and
    transitive dependencies. Keep the [license file](../LICENSE) in the release commit.
 4. Merge the reviewed changes into `main`, then update your local `main` and tag that commit. For
@@ -34,7 +37,7 @@ Keep the Portal token and private signing key in GitHub Actions secrets, never i
    `version=$(./gradlew -q :logviewer:properties --property version | sed -n 's/^version: //p')`,
    `git tag "v$version"`, and `git push origin "v$version"`. The tag push starts the release
    workflow automatically. It rejects tags whose commit is not on `main` or whose version differs
-   from `:logviewer`. Do not
+   from the libraries'. Do not
    move a tag for a version already published to Central, where releases are immutable.
 
 ## Monitor publication
@@ -54,5 +57,6 @@ Keep the Portal token and private signing key in GitHub Actions secrets, never i
    commit must change, choose a new version and tag. A version already published by Central cannot
    be replaced.
 3. Once the deployment is published and available, confirm a fresh Android project resolves
-   `io.github.pedronveloso:logviewer:<version>` through `mavenCentral()`. Host apps should use
-   `debugImplementation` unless production access is intentional.
+   `io.github.pedronveloso:logviewer:<version>` and `logviewer-report:<version>` through
+   `mavenCentral()`. Host apps should use `debugImplementation` for the viewer unless production
+   access is intentional.

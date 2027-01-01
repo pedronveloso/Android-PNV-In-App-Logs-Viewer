@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="pnv_report_title">Send a report</string>
+  <string name="pnv_report_back">Back</string>
+  <string name="pnv_report_intro">Review what will be sent to the developer, and check it for anything you would rather not share.</string>
+  <string name="pnv_report_note_label">What went wrong? (optional)</string>
+  <plurals name="pnv_report_entries">
+    <item quantity="one">%d log entry</item>
+    <item quantity="other">%d log entries</item>
+  </plurals>
+  <plurals name="pnv_report_sessions">
+    <item quantity="one">%d app session</item>
+    <item quantity="other">%d app sessions</item>
+  </plurals>
+  <string name="pnv_report_summary">%1$s · %2$s</string>
+  <string name="pnv_report_empty">There are no logs to send.</string>
+  <string name="pnv_report_error">Error</string>
+  <string name="pnv_report_warning">Warning</string>
+  <string name="pnv_report_show_details">Show details</string>
+  <string name="pnv_report_hide_details">Hide details</string>
+  <string name="pnv_report_send">Send report</string>
+  <string name="pnv_report_sending">Sending…</string>
+  <string name="pnv_report_retry">Try again</string>
+  <string name="pnv_report_send_failed">Could not send the report. Please try again.</string>
+  <string name="pnv_report_loading">Collecting logs…</string>
+  <string name="pnv_report_load_failed">Could not read the logs.</string>
+  <string name="pnv_report_sent_title">Report sent</string>
+  <string name="pnv_report_sent_body">Thank you for helping us fix this.</string>
+  <string name="pnv_report_done">Done</string>
+</resources>

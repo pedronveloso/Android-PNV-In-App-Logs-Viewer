@@ -47,6 +47,8 @@ dependencies {
   implementation(libs.composeMaterial3)
   implementation(libs.activityCompose)
   implementation(libs.coreKtx)
+  // The end-user report screen ships in every variant; the developer viewer stays out of release.
+  implementation(project(":logviewer-report"))
   debugImplementation(libs.lifecycleRuntimeCompose)
   "r8Implementation"(libs.lifecycleRuntimeCompose)
   debugImplementation(project(":logviewer"))
