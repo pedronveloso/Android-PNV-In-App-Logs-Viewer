@@ -62,4 +62,19 @@ class StandardLogRedactorTest {
     assertThat(StandardLogRedactor.redact("https://example.com/private<redacted>"))
       .doesNotContain("private")
   }
+
+  @Test
+  fun `redacts json fields bare tokens and cookies`() {
+    val result =
+      StandardLogRedactor.redact(
+        "{\"password\":\"hunter2\",\"access_token\":\"abc123\"} token=t0k auth_token: a7h\n" +
+          "Authorization: Token k3y\nCookie: sid=c00k; other=m0re\nnext line",
+      )
+
+    listOf("hunter2", "abc123", "t0k", "a7h", "k3y", "c00k", "m0re").forEach {
+      assertThat(result).doesNotContain(it)
+    }
+    assertThat(result).contains("next line")
+    assertThat(StandardLogRedactor.redact(result)).isEqualTo(result)
+  }
 }

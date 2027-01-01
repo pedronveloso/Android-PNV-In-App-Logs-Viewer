@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -54,9 +56,11 @@ import com.pedronveloso.logviewer.LogSource
 import com.pedronveloso.logviewer.StandardLogRedactor
 import java.text.DateFormat
 import java.util.Date
+import java.util.UUID
 
 private val ContentMaxWidth = 640.dp
 private const val COLLAPSED_LINES = 4
+private const val MAX_NOTE_CHARS = 4_000
 
 /**
  * Lets an end user review their logs, describe the problem and send both. The screen only collects
@@ -65,8 +69,9 @@ private const val COLLAPSED_LINES = 4
  * It takes colors, typography and shapes from the surrounding [MaterialTheme], so call it inside
  * the app's own theme. Text comes from `pnv_report_` string resources, which the app can override.
  *
- * The logs are read once, when the screen opens. [source] should be a stable instance, such as the
- * app's `TimberLogCapture`.
+ * The logs are read and redacted once, when the screen opens, so a [redact] that changes while it
+ * is open has no effect. [source] should be a stable instance, such as the app's
+ * `TimberLogCapture`; a new instance reloads. Show one report screen at a time.
  *
  * @param onSend delivers the report. It runs on the main thread, so move blocking work elsewhere.
  *   Returning means sent; throwing shows a retry. Leaving the screen cancels it, while rotation
@@ -97,7 +102,10 @@ public fun LogReportScreen(
   val activity = LocalActivity.current
   val context = LocalContext.current
   var note by rememberSaveable { mutableStateOf("") }
-  LaunchedEffect(model, source, sessions) { model.load(source, sessions, redact) }
+  val visit = rememberSaveable { UUID.randomUUID().toString() }
+  LaunchedEffect(model, source, sessions) { model.load(visit, source, sessions, redact) }
+  // A restored screen must not offer to send the same description again.
+  LaunchedEffect(model.sendState) { if (model.sendState == SendState.Sent) note = "" }
   DisposableEffect(model) {
     onDispose { if (activity?.isChangingConfigurations != true) model.reset() }
   }
@@ -129,7 +137,7 @@ public fun LogReportScreen(
             content = content,
             sendState = sendState,
             note = note,
-            onNoteChange = { note = it },
+            onNoteChange = { note = it.take(MAX_NOTE_CHARS) },
             showNoteField = showNoteField,
             header = header,
           )
@@ -329,7 +337,7 @@ private fun LoadingContent(modifier: Modifier = Modifier) {
 @Composable
 private fun LoadFailedContent(onRetry: () -> Unit, modifier: Modifier = Modifier) {
   Column(
-    modifier.fillMaxSize().padding(24.dp),
+    modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
     verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
@@ -341,7 +349,9 @@ private fun LoadFailedContent(onRetry: () -> Unit, modifier: Modifier = Modifier
 @Composable
 private fun SentContent(onDone: () -> Unit, modifier: Modifier = Modifier) {
   Column(
-    modifier.fillMaxSize().padding(24.dp).semantics { liveRegion = LiveRegionMode.Polite },
+    modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).semantics {
+      liveRegion = LiveRegionMode.Polite
+    },
     verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {

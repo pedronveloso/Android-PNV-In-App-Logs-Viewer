@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.runtime.Immutable
 import androidx.core.content.edit
 import com.pedronveloso.logviewer.core.R
 import java.io.InputStream
@@ -47,6 +48,7 @@ public enum class ExitReason {
 }
 
 /** One exit Android recorded for the app, from `ApplicationExitInfo`. */
+@Immutable
 public data class ProcessExit(
   public val timestampMillis: Long,
   public val pid: Int,
@@ -86,6 +88,7 @@ public enum class TraceKind {
 }
 
 /** `ApplicationExitInfo.AnrInfo`, Android 17 (API 37) and later. */
+@Immutable
 public data class AnrDetails(
   /** An `android.app.AnrTypes` value. */
   public val type: Int,

@@ -147,8 +147,9 @@ class LogReportScreenTest {
   fun aSendSurvivesActivityRecreation() {
     val gate = CompletableDeferred<Unit>()
     var attempts = 0
-    val screen =
-      @androidx.compose.runtime.Composable {
+    // One call site for both activities, as an app's onCreate is, so saved state is restored.
+    fun ComponentActivity.showReport() = setContent {
+      MaterialTheme {
         LogReportScreen(
           source,
           onSend = {
@@ -158,15 +159,14 @@ class LogReportScreenTest {
           onBack = {},
         )
       }
-    show(screen)
+    }
+    compose.activityRule.scenario.onActivity { it.showReport() }
     waitFor("3 log entries")
     compose.onNodeWithText("Send report").performClick()
     waitFor("Sending…")
 
     compose.activityRule.scenario.recreate()
-    compose.activityRule.scenario.onActivity {
-      it.setContent { MaterialTheme { screen() } }
-    }
+    compose.activityRule.scenario.onActivity { it.showReport() }
     waitFor("Sending…")
     compose.onNodeWithText("Sending…").assertIsNotEnabled()
 
@@ -208,6 +208,42 @@ class LogReportScreenTest {
   }
 
   @Test
+  fun aSendThatSwallowsCancellationIsNotReportedAsSent() {
+    var visible by mutableStateOf(true)
+    var started = false
+    var finished = false
+    show {
+      if (visible) {
+        LogReportScreen(
+          source,
+          onSend = {
+            started = true
+            runCatching { CompletableDeferred<Unit>().await() }
+            finished = true
+          },
+          onBack = {},
+        )
+      }
+    }
+    waitFor("3 log entries")
+    compose.onNodeWithText("Send report").performClick()
+    waitUntilIdle { started }
+
+    compose.runOnIdle { visible = false }
+    waitUntilIdle { finished }
+    compose.runOnIdle { visible = true }
+    waitFor("3 log entries")
+    compose.onNodeWithText("Report sent").assertDoesNotExist()
+  }
+
+  @Test
+  fun aPreviousStartWithNoLogsDoesNotHideTheOneBeforeIt() {
+    show { LogReportScreen(FakeSource(silent = "previous"), onSend = {}, onBack = {}) }
+    waitFor("3 log entries · 2 app sessions")
+    compose.onNodeWithText("oldest").assertExists()
+  }
+
+  @Test
   fun tracesAreHiddenUntilAskedFor() {
     show { LogReportScreen(source, onSend = {}, onBack = {}) }
     waitFor("boom")
@@ -246,7 +282,10 @@ class LogReportScreenTest {
     assertThat(context.getString(R.string.pnv_report_title)).isEqualTo("Send a report")
   }
 
-  private class FakeSource(private val empty: Boolean = false) : LogSource {
+  private class FakeSource(
+    private val empty: Boolean = false,
+    private val silent: String? = null,
+  ) : LogSource {
     var failReads = false
     override val changes: Flow<Unit>? = null
     override val capabilities = MutableStateFlow(LogCapabilities(true, true, false, false))
@@ -263,7 +302,7 @@ class LogReportScreenTest {
     }
 
     override suspend fun entries(sessionId: String): List<LogEntry> {
-      if (empty) return emptyList()
+      if (empty || sessionId == silent) return emptyList()
       fun entry(id: Long, message: String, priority: Int = Log.INFO, trace: String? = null) =
         LogEntry(id, sessionId, id, priority, "Tag", message, trace)
       return when (sessionId) {

@@ -40,7 +40,16 @@ mavenPublishing {
 }
 
 dependencies {
+  // An app that mixes versions of the viewer and the report screen would break at runtime, because
+  // they share internal declarations. These lift both to the newest one in use.
+  constraints {
+    api("io.github.pedronveloso:logviewer:${version}")
+    api("io.github.pedronveloso:logviewer-report:${version}")
+  }
   api(libs.timber)
+  // Annotations only, so that Compose apps can skip recomposing unchanged log models.
+  api(platform(libs.composeBom))
+  api(libs.composeRuntimeAnnotation)
   api(libs.coroutinesAndroid)
   implementation(libs.coreKtx)
   testImplementation(libs.junit)

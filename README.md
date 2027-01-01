@@ -12,7 +12,8 @@ The library ships as three artifacts that share one version:
 | `logviewer-report` | A screen where end users review and send their logs | `implementation` |
 | `logviewer-core` | Capture, persistence, redaction, `LogSource` and export, without UI | Comes with the other two, or alone |
 
-The viewer and the report screen both depend on core and never on each other. The repository also
+The viewer and the report screen both depend on core and never on each other. Use the same version
+for all of them; Gradle lifts older ones to the newest in use. The repository also
 has a `:sample` app. It uses AGP 9.5.3, Kotlin 2.5.0, Compose BOM 2026.12.00, Java 17 bytecode, and
 minSdk 26.
 
@@ -81,7 +82,8 @@ blocking work to `Dispatchers.IO`. Returning marks the report as sent; throwing 
 Rotation keeps a send running, and leaving the screen cancels it.
 
 `LogReport` carries `entries`, the same entries as a UTF-8 text `file` with its FileProvider `uri`,
-and the `userNote`, which is not part of the file and is not redacted.
+and the `userNote` (up to 4,000 characters), which is not part of the file and is not redacted.
+`StandardLogRedactor` matches patterns and cannot recognize every secret, so don't log them.
 
 The logs are read once, when the screen opens. By default the screen includes the current session
 and the one before it, which is where a crash usually is, and applies `StandardLogRedactor` before
@@ -163,7 +165,8 @@ marked when truncated. An incomplete tail record after a crash is discarded whil
 records remain readable. Disk failure leaves the in-memory store operating and appears on Status.
 Persistence covers process crashes; it does not claim durability against device power loss.
 
-`StandardLogRedactor` is an opt-in policy for URLs, common credential fields, Bearer and Basic
+`StandardLogRedactor` is an opt-in policy for capture (the report screen applies it by default), for
+URLs, common credential fields, cookies, Bearer and Basic
 values, email addresses, and UUIDs. Pass `StandardLogRedactor::redact` as shown above to use it;
 capture without a `redact` callback keeps text unchanged. The policy runs on messages, throwable
 stack traces, and tags before either memory or disk storage. Pattern matching cannot recognize

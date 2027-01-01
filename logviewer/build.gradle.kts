@@ -9,10 +9,6 @@ kotlin {
   compilerOptions { optIn.add("com.pedronveloso.logviewer.InternalLogViewerApi") }
 }
 
-composeCompiler {
-  stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("stability.conf"))
-}
-
 android {
   namespace = "com.pedronveloso.logviewer"
   compileSdk { version = release(37) { minorApiLevel = 1 } }

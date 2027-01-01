@@ -1,5 +1,6 @@
 package com.pedronveloso.logviewer
 
+import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -7,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
  * One log emission. [message] can contain trace text when its formatting differs from
  * [throwableStackTrace].
  */
+@Immutable
 public data class LogEntry(
   public val id: Long,
   public val sessionId: String,
@@ -17,6 +19,7 @@ public data class LogEntry(
   public val throwableStackTrace: String? = null,
 )
 
+@Immutable
 public data class LogSession(
   public val id: String,
   public val startedAtMillis: Long,
@@ -32,6 +35,7 @@ public enum class RedactionOption {
 }
 
 /** For external sources, these are claims supplied by the host app. */
+@Immutable
 public data class LogCapabilities(
   public val hasInMemoryLogs: Boolean,
   public val persistsAcrossCrashes: Boolean,
@@ -44,6 +48,7 @@ public data class LogCapabilities(
 )
 
 /** Observable integration health. Null [installed] means the host did not provide this signal. */
+@Immutable
 public data class LogHealth(
   public val installed: Boolean? = null,
   public val readError: String? = null,

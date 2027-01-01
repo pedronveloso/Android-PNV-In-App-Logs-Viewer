@@ -21,6 +21,7 @@ mavenPublish = "0.37.0"
 
 [libraries]
 composeBom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
+composeRuntimeAnnotation = { module = "androidx.compose.runtime:runtime-annotation" }
 composeUi = { module = "androidx.compose.ui:ui" }
 composeUiToolingPreview = { module = "androidx.compose.ui:ui-tooling-preview" }
 composeUiTooling = { module = "androidx.compose.ui:ui-tooling" }
